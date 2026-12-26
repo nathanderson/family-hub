@@ -1,0 +1,9 @@
+{
+  "locationName": "Home",
+  "latitude": 40.7128,
+  "longitude": -74.006,
+  "timeZone": "America/New_York",
+  "temperatureUnit": "fahrenheit",
+  "clockFormat": "12h",
+  "port": 8080
+}

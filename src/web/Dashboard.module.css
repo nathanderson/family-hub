@@ -1,0 +1,85 @@
+/* Spare height is shared between the sections, so shorter viewports fit without scrolling. */
+.screen {
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 56px var(--space-5) 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The margin lines the digits up with the text below by eye. */
+.clock {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: -14px;
+}
+
+.time {
+  font: var(--text-clock);
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+}
+
+.period {
+  font: var(--text-figure);
+  color: var(--ink-muted);
+}
+
+.date {
+  margin: 0;
+  font: var(--text-heading);
+}
+
+.unavailable {
+  flex: 1;
+  margin-top: 96px;
+}
+
+.unavailable > * {
+  box-sizing: border-box;
+  min-height: 480px;
+}
+
+/* Always this tall, so nothing moves when the notice appears. */
+.footer {
+  flex-shrink: 0;
+  height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font: var(--text-label);
+  white-space: nowrap;
+}
+
+.noticeIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.credit {
+  margin-left: auto;
+  font: var(--text-credit);
+  color: var(--ink-muted);
+}

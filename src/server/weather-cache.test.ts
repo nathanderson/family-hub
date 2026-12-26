@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Weather } from '../shared/api.ts';
+import { REFRESH_MS, RETRY_MS, WeatherCache } from './weather-cache.ts';
+
+const weather = (temperature: number): Weather => ({
+  fetchedAt: '2026-12-25T15:00:00.000Z',
+  current: { temperature, condition: 'clear', isDay: true },
+  days: [],
+});
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+test('refreshes every 10 minutes, and reading never retrieves', async () => {
+  const retrieve = vi.fn(async () => weather(50));
+  const cache = new WeatherCache(retrieve, vi.fn());
+  await cache.start();
+  for (let i = 0; i < 100; i++) void cache.latest;
+  expect(retrieve).toHaveBeenCalledTimes(1);
+
+  await vi.advanceTimersByTimeAsync(REFRESH_MS - 1);
+  expect(retrieve).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(retrieve).toHaveBeenCalledTimes(2);
+  cache.stop();
+});
+
+test('keeps old data on failure and retries every minute until it recovers', async () => {
+  const onError = vi.fn();
+  const retrieve = vi
+    .fn<() => Promise<Weather>>()
+    .mockResolvedValueOnce(weather(50))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue(weather(60));
+  const cache = new WeatherCache(retrieve, onError);
+  await cache.start();
+  await vi.advanceTimersByTimeAsync(REFRESH_MS + RETRY_MS);
+  expect(retrieve).toHaveBeenCalledTimes(3);
+  expect(onError).toHaveBeenCalledTimes(2);
+  expect(cache.latest?.current.temperature).toBe(50);
+
+  await vi.advanceTimersByTimeAsync(RETRY_MS);
+  expect(cache.latest?.current.temperature).toBe(60);
+  await vi.advanceTimersByTimeAsync(RETRY_MS);
+  expect(retrieve).toHaveBeenCalledTimes(4);
+  cache.stop();
+});
+
+test('stops, even while a retrieval is under way', async () => {
+  const retrieve = vi.fn(async () => weather(50));
+  const cache = new WeatherCache(retrieve, vi.fn());
+  const started = cache.start();
+  cache.stop();
+  await started;
+  await vi.advanceTimersByTimeAsync(REFRESH_MS * 2);
+  expect(retrieve).toHaveBeenCalledTimes(1);
+});

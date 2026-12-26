@@ -1,0 +1,110 @@
+# Setting up the hub and the frame
+
+## 1. Prepare the Mac
+
+**Keep it running.** These stop the Mac from sleeping and start it again after a power cut:
+
+```sh
+sudo pmset -a sleep 0
+sudo pmset -a autorestart 1
+```
+
+The display attached to the Mac, if any, can still sleep.
+
+**Decide about FileVault.** Check it with `fdesetup status`. When FileVault is on, a Mac that restarts waits for someone to enter a password before anything runs, the hub included. Choose one:
+
+- Leave it on, and enter the password after each power cut or restart. Your files stay protected if the Mac is stolen.
+- Turn it off in System Settings > Privacy & Security, so the hub always comes back by itself. Anyone who takes the Mac could then read its files.
+
+**Reserve its address.** In your router's settings, find DHCP reservations (sometimes called static leases) and reserve the Mac's current address. This shows that address for a wired connection or Wi-Fi, usually one of these two:
+
+```sh
+ipconfig getifaddr en0
+ipconfig getifaddr en1
+```
+
+## 2. Install the hub
+
+Install Node.js 24 or later, for example with `brew install node`. Clone the repository into a folder such as `~/family-hub`. Avoid Desktop, Documents and Downloads, because macOS restricts background services there.
+
+In the repository:
+
+```sh
+npm ci
+cp config.example.json config.json
+open -e config.json
+npm run build
+npm start
+```
+
+Set your own location and time zone when the file opens, and save it before you go on.
+
+On your phone, connected to the home Wi-Fi, open `http://ADDRESS:8080`, using the Mac's address. If the page does not load, the Mac's firewall may be blocking it. Check it and allow Node:
+
+```sh
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add "$(realpath "$(which node)")"
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp "$(realpath "$(which node)")"
+```
+
+Press Control-C to stop the hub when it works.
+
+## 3. Start it automatically
+
+```sh
+npm run service
+```
+
+This writes a service definition and prints the commands to install, restart and remove it. Run the install commands. They ask for your password because they add a system service, but the hub itself runs as you.
+
+Then test it:
+
+1. Restart the Mac and don't log in. The page should load on your phone. (With FileVault on, enter the password first.)
+2. Log in and stop the hub with `pkill -f src/server/main.ts`. The page should load again within a minute.
+
+If it does not start, read the log:
+
+```sh
+tail -20 ~/Library/Logs/family-hub.log
+```
+
+A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
+
+## 4. Set up the frame
+
+In the kiosk app, set:
+
+- **Start address** to `http://ADDRESS:8080`, using the Mac's address and not a name ending in `.local`, which can be unreliable on Android.
+- **Orientation** to portrait, and full screen with the status and navigation bars hidden.
+- **Keep the screen on.** The page cannot do this itself without HTTPS.
+- **Reload on error,** so the frame keeps trying if it starts before the Mac after a power cut. Once the page has loaded, it recovers by itself.
+- **Start on boot.**
+- **DOM storage** on, if there is a setting for it. Without it, new versions appear at the next nightly reload instead of within two minutes.
+
+Names vary between apps. If the app can limit which addresses open, allow only the hub's.
+
+## Updating
+
+```sh
+git pull
+npm ci
+npm run build
+sudo launchctl kickstart -k system/com.familyhub.hub
+```
+
+Restart the hub straight after building. The frame loads the new version within two minutes.
+
+After upgrading Node.js, restart the hub the same way. If it does not come back, run `npm run service` again and repeat the install commands, in case Node has moved. If the Mac's firewall is on, repeat the two firewall commands as well, because it treats each version as a new program.
+
+## Going back to an earlier version
+
+Find the commit you want with `git log --oneline`, then:
+
+```sh
+git checkout COMMIT
+npm ci
+npm run build
+sudo launchctl kickstart -k system/com.familyhub.hub
+```
+
+`git switch main` returns to the latest version. Nothing is stored that could be lost, and `config.json` is left alone.
