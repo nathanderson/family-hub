@@ -4,7 +4,7 @@
 
 See proposal.md for motivation. The repository has no application code, so there are no existing patterns to follow. The constraints come from the hardware:
 
-- **Display**: Anna Bella PF1508, 15.6" touchscreen, Android 15, WebView on Chromium 124, 1080 x 1920 in portrait at an expected device pixel ratio of 1, 2 GB RAM. The viewport inside the kiosk app has not been measured yet.
+- **Display**: Anna Bella PF1508, 15.6" touchscreen, Android 15, WebView on Chromium 124, 2 GB RAM. Measured on the frame on 2026-12-26: the kiosk app's window is the full 1080 x 1920 in portrait at 160 dpi, a device pixel ratio of 1. Android's font size is set to 130%, which enlarges all text in the kiosk. The layout has to fit at both 100% and 130%.
 - **Host**: a Mac mini on the home network, reached over plain HTTP. Without HTTPS the page has no service workers or Screen Wake Lock, so keeping the screen on is the kiosk app's job.
 
 ## Goals / Non-Goals
@@ -112,7 +112,8 @@ Vitest covers configuration, weather conversion, freshness and reload logic, and
 
 ## Risks / Trade-offs
 
-- [The kiosk's actual viewport may not be 1080 x 1920] → Measure it on the frame early, before the visual design is finished.
+- [Android's font size setting enlarges text beyond the design] → The clock shrinks to fit its width, and the browser tests cover the layout at 130%.
+- [The frame could not reach the development Mac over Wi-Fi on 2026-12-26, only through USB] → Find the cause, such as a guest network or client isolation, before installing on the Mac mini.
 - [FileVault stops a Mac at the unlock screen after a power cut, so the hub stays down] → The setup guide explains the choice between disabling FileVault and unlocking by hand.
 - [The Mac's address changes and the frame loses the hub] → The guide covers a DHCP reservation. The kiosk uses the IP address, because `.local` names can be unreliable on Android.
 - [The macOS firewall blocks incoming connections to Node] → The guide includes allowing it and testing from a phone.
@@ -131,4 +132,4 @@ To update, pull, install, build and restart the daemon. To roll back, check out 
 
 ## Open Questions
 
-- Which kiosk app will be used? Any app that retries failed loads and keeps the screen on will work. The answer only affects the wording of the setup guide.
+None. The kiosk app is [Home HQ](https://github.com/wesbos/photo-frame-dashboard/blob/main/dashboard/kiosk/README.md), which retries failed loads and keeps the screen on.

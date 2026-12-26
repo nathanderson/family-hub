@@ -17,7 +17,7 @@
 ## 3. Dashboard
 
 - [x] 3.1 Build the portrait layout, with CSS custom properties matching the design system's color, type, spacing, radius and size tokens (linked in design.md); verify the token names and values match and Playwright finds no scrolling or overlap at 1080 x 1920 and 1080 x 1800
-- [ ] 3.2 Measure the real viewport by opening the placeholder page in the frame's kiosk app (needs the owner and the device); verify the measured size is recorded in design.md and the layout tests use it if it differs, and that the owner has read the day screen design on the frame from across the room, with any text size changes made in the design system
+- [x] 3.2 Measure the real viewport by opening the placeholder page in the frame's kiosk app (needs the owner and the device); verify the measured size is recorded in design.md and the layout tests use it if it differs, and that the owner has read the day screen design on the frame from across the room, with any text size changes made in the design system
 - [x] 3.3 Build the clock and date to match the Clock component, using the configured time zone and format; verify tests cover minute change, midnight, a daylight saving change and a device in another time zone
 - [x] 3.4 Implement the freshness and day-selection functions; verify unit tests cover the 60-minute and 6-hour limits and the day change
 - [x] 3.5 Build the weather widget with current conditions, today's outlook, four-day forecast, the design system's icons bundled as SVG, attribution, and old and unavailable states; verify component tests cover each state and day and night icons, and that screenshots match the day, night, old weather and weather unavailable designs
@@ -35,6 +35,8 @@
 - [x] 5.2 Write `docs/setup.md` covering sleep and power-failure settings, FileVault, firewall, DHCP reservation, kiosk app settings, updating and rollback; verify every command in it matches a real script or macOS command
 
 ## 6. Integration checks
+
+The owner has deferred 6.2 until initial development of all the features is complete. 6.3 follows it.
 
 - [x] 6.1 Run the type check, unit tests, build and Playwright suite together; verify all pass with network access to Open-Meteo blocked
 - [ ] 6.2 Install on the Mac mini (needs the owner); verify the hub returns after a reboot without a login and after its process is killed
