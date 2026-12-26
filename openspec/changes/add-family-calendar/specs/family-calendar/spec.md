@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Combines the family's calendars into one view-only schedule on the wall, so that anyone can see what is happening today and over the next few days.
+Combines the family's calendars into one view-only schedule on the wall, so that anyone can see what is happening today and over the coming week.
 
 ## ADDED Requirements
 
@@ -97,29 +97,62 @@ The home screen SHALL list today's events that have not ended: all-day events fi
 #### Scenario: More events than fit
 - **WHEN** today has more events than fit
 - **THEN** the earliest are shown with a count of the rest
-- **AND** touching the count opens the Calendar screen
+- **AND** touching the count opens today in full
 
-### Requirement: Calendar screen
-The Calendar screen SHALL list all events for four days, starting with today, grouped by day.
+### Requirement: Our Week screen
+The Our Week screen SHALL show seven days on one screen without scrolling, starting with today, with each day's events in order.
 
-#### Scenario: Four days
-- **WHEN** someone opens the Calendar screen on a Friday
-- **THEN** it shows Friday, Saturday, Sunday and Monday, each under its own heading
+#### Scenario: Seven days
+- **WHEN** someone opens Our Week on a Friday
+- **THEN** it shows Friday through the following Thursday, with Friday marked as today
 
 #### Scenario: Day without events
-- **WHEN** one of the four days has no events
-- **THEN** its heading still appears, with a note that nothing is planned
+- **WHEN** one of the seven days has no events
+- **THEN** the day still appears, with a note that nothing is planned
 
-#### Scenario: Full schedule
-- **WHEN** the four days hold more events than fit on the screen
-- **THEN** the list can be scrolled by touch
+#### Scenario: Usual week
+- **WHEN** there is room for every event's details
+- **THEN** each event shows its end time and place as well as its start time, title and calendar
+
+#### Scenario: Busy week
+- **WHEN** the details do not all fit
+- **THEN** the busiest days change to one line for each event, with its start time, title and calendar
+- **AND** no more days change than necessary
+
+#### Scenario: More events than fit
+- **WHEN** the events do not fit even with one line each
+- **THEN** the fullest days show a count of the events they leave out
+- **AND** today leaves out events that have ended before any others
 
 #### Scenario: Midnight
 - **WHEN** midnight passes
-- **THEN** the list moves on to start with the new day, without waiting for new calendar data
+- **THEN** the week moves on to start with the new day, without waiting for new calendar data
+
+### Requirement: Legible up close
+The Our Week screen SHALL render its information at 24 CSS pixels or larger, because it is read by someone standing at the display. The weather attribution is exempt as on the home screen.
+
+#### Scenario: Text sizes
+- **WHEN** Our Week is shown in a 1080 x 1920 or 1080 x 1800 viewport
+- **THEN** every event title is at least 28 CSS pixels and all other information at least 24
+
+### Requirement: One day in full
+Touching a day on Our Week SHALL open that day with all its events, their full titles and their places.
+
+#### Scenario: Open a day
+- **WHEN** someone touches anywhere on Saturday
+- **THEN** all of Saturday's events are listed with nothing cut off
+- **AND** one touch leads back to the week
+
+#### Scenario: Full day
+- **WHEN** the day holds more than fits on the screen
+- **THEN** its list can be scrolled by touch
+
+#### Scenario: Day passes while open
+- **WHEN** midnight passes while the day that ended is open
+- **THEN** the week is shown instead
 
 ### Requirement: Event presentation
-Each listed event SHALL show its title, its time or "All day", its place when it has one, and its calendar as both a color and a name.
+Each listed event SHALL show its title, its time or "All day", and its calendar as both a color and a name. It SHALL show its place, when it has one, wherever its details are shown. Where an event has a single line, a long title MAY take the place of the calendar's name.
 
 #### Scenario: Event over several days
 - **WHEN** an event spans several days
@@ -130,8 +163,13 @@ Each listed event SHALL show its title, its time or "All day", its place when it
 - **THEN** the first day shows when it starts and the second shows when it ends
 
 #### Scenario: Long title
-- **WHEN** a title is too long for its space
+- **WHEN** a title on the home screen or Our Week is too long for its space
 - **THEN** it is cut off with an ellipsis and does not push other content off the screen
+
+#### Scenario: Long title on a single line
+- **WHEN** an event on one line has no room for both its title and its calendar's name
+- **THEN** the title gets the whole line and the calendar's color stays
+- **AND** the day in full shows the name
 
 ### Requirement: Calendar refresh
 The hub SHALL refresh each calendar at least every 15 minutes while its source is reachable, regardless of how many displays are open.
@@ -149,7 +187,7 @@ The display SHALL keep showing a calendar's last retrieved events when it cannot
 
 #### Scenario: Long failure
 - **WHEN** a calendar has not been refreshed for more than 2 hours
-- **THEN** the Calendar screen names it and says when it was last updated
+- **THEN** Our Week names it and says when it was last updated
 - **AND** the home screen shows a short notice
 
 #### Scenario: Never retrieved

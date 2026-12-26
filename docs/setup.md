@@ -37,7 +37,7 @@ npm run build
 npm start
 ```
 
-Set your own location and time zone when the file opens, and save it before you go on.
+Set your own location and time zone when the file opens, and save it before you go on. The next section explains calendars. To start without any, use `"calendars": []`.
 
 On your phone, connected to the home Wi-Fi, open `http://ADDRESS:8080`, using the Mac's address. If the page does not load, the Mac's firewall may be blocking it. Check it and allow Node:
 
@@ -49,7 +49,50 @@ sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp "$(realpath "$
 
 Press Control-C to stop the hub when it works.
 
-## 3. Start it automatically
+## 3. Add calendars
+
+Each calendar in `config.json` has a name to show, a color and an address:
+
+```json
+"calendars": [
+  { "name": "Family", "color": "teal", "url": "https://calendar.google.com/calendar/ical/…/basic.ics" },
+  { "name": "Soccer", "color": "lime", "url": "webcal://team.example/schedule.ics" }
+]
+```
+
+The colors are `coral`, `lime`, `green`, `teal`, `violet` and `pink`. If the same invitation is on several calendars, it appears once, under the one listed first. Restart the hub after a change.
+
+**Google calendars.** On a computer:
+
+1. Open [Google Calendar](https://calendar.google.com), then Settings (the gear) > Settings.
+2. Under "Settings for my calendars", choose the calendar, then "Integrate calendar".
+3. Copy the "Secret address in iCal format".
+
+Anyone with that address can read the whole calendar, so treat it like a password. Don't paste it into chats or commit it. If it gets out, choose Reset beside it and put the new address in `config.json`. Some work and school accounts don't offer a secret address, and those calendars can't be added.
+
+**Sports and other calendars.** Look on the team's or league's site for "Subscribe", "Sync" or "iCal", and copy the link's address. It usually starts with `webcal://` or ends in `.ics`. A downloaded file won't work, because it never updates.
+
+**Protect the file,** so that other accounts on the Mac can't read the addresses:
+
+```sh
+chmod 600 config.json
+```
+
+**What others can see.** Anyone on your home network can open the hub and read event titles, times and places. Descriptions, guests and calendar addresses are never sent. If visitors use your Wi-Fi, give them a guest network.
+
+**Where they appear.** Today's events are on Home. Our Week shows seven days, starting today. Touch a day to see everything on it.
+
+**See another week.** To check how a particular week looks, give its first day:
+
+```sh
+npm run preview -- 2026-08-30
+```
+
+Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. The forecast is today's, because past ones aren't available.
+
+**How quickly changes appear.** The hub checks every 10 minutes, but each service decides when to update its feed. Google's can take longer than its own app.
+
+## 4. Start it automatically
 
 ```sh
 npm run service
@@ -70,7 +113,7 @@ tail -20 ~/Library/Logs/family-hub.log
 
 A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
 
-## 4. Set up the frame
+## 5. Set up the frame
 
 In the kiosk app, set:
 

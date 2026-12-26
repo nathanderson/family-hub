@@ -60,7 +60,7 @@ test('asks for the configured place, unit and time zone', () => {
   const query = new URL(forecastUrl(location)).searchParams;
   expect(query.get('temperature_unit')).toBe('fahrenheit');
   expect(query.get('timezone')).toBe('America/New_York');
-  expect(query.get('forecast_days')).toBe('6');
+  expect(query.get('forecast_days')).toBe('8');
 });
 
 test('sets a timeout and keeps coordinates out of errors', async () => {

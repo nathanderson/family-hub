@@ -20,8 +20,11 @@ export type Hub =
   | { status: 'unreached' }
   | { status: 'ready'; state: HubState; lastUpdate: number };
 
-/** Keeps the latest state from the hub, and reloads the page when that is due. */
-export function useHub(page: PageInfo, reload: () => void): Hub {
+/**
+ * Keeps the latest state from the hub, and reloads the page when that is due and nobody is using
+ * the display.
+ */
+export function useHub(page: PageInfo, reload: () => void, isIdle: () => boolean): Hub {
   const [hub, setHub] = useState<Hub>({ status: 'starting' });
 
   useEffect(() => {
@@ -37,7 +40,8 @@ export function useHub(page: PageInfo, reload: () => void): Hub {
         const now = Date.now();
         setHub({ status: 'ready', state, lastUpdate: now });
         const { version, settings } = state;
-        if (shouldReload(page, { version, timeZone: settings.timeZone }, now)) reload();
+        // Asked in this order because shouldReload remembers that it has said yes.
+        if (isIdle() && shouldReload(page, { version, timeZone: settings.timeZone }, now)) reload();
       } catch {
         // Whatever was last received stays on screen.
         if (!stopped) setHub((last) => (last.status === 'ready' ? last : { status: 'unreached' }));
@@ -50,7 +54,7 @@ export function useHub(page: PageInfo, reload: () => void): Hub {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [page, reload]);
+  }, [page, reload, isIdle]);
 
   return hub;
 }

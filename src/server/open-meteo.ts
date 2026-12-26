@@ -34,7 +34,7 @@ export function forecastUrl(location: Location): string {
     current: 'temperature_2m,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
     // One more day than is displayed, so the forecast is still complete just after midnight.
-    forecast_days: '6',
+    forecast_days: '8',
     temperature_unit: location.temperatureUnit,
     timezone: location.timeZone,
   }).toString();

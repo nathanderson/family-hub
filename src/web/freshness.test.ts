@@ -17,30 +17,12 @@ test('gives up after 6 hours, or with no data', () => {
   expect(viewWeather(null, NOW, NY)).toBeNull();
 });
 
-test('separates today from the next four days', () => {
-  const view = viewWeather(sampleWeather(), NOW, NY);
-  expect(view?.today.date).toBe('2026-12-25');
-  expect(view?.next.map((day) => day.date)).toEqual([
-    '2026-12-26',
-    '2026-12-27',
-    '2026-12-28',
-    '2026-12-29',
-  ]);
-});
-
 test('moves on at midnight without new data', () => {
   const fetchedAt = '2026-12-26T04:50:00Z';
   const midnight = Date.parse('2026-12-26T05:00:00Z');
   const weather = sampleWeather({ fetchedAt });
   expect(viewWeather(weather, midnight - 1, NY)?.today.date).toBe('2026-12-25');
-  const view = viewWeather(weather, midnight, NY);
-  expect(view?.today.date).toBe('2026-12-26');
-  expect(view?.next.map((day) => day.date)).toEqual([
-    '2026-12-27',
-    '2026-12-28',
-    '2026-12-29',
-    '2026-12-30',
-  ]);
+  expect(viewWeather(weather, midnight, NY)?.today.date).toBe('2026-12-26');
 });
 
 test('reports a lost connection after 5 minutes', () => {

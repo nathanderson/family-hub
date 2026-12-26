@@ -5,18 +5,32 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from 'fastify';
-import type { Health, HubState, Settings, Weather } from '../shared/api.ts';
+import type { CalendarColor, Health, HubState, Settings, Weather } from '../shared/api.ts';
+import { combineEvents, type Occurrence } from './occurrences.ts';
 import type { WebBuild } from './web-build.ts';
+
+export interface CalendarSource {
+  readonly name: string;
+  readonly color: CalendarColor;
+  readonly feed: { readonly latest: Occurrence[] | null; readonly lastSuccess: Date | null };
+}
 
 export interface AppOptions {
   settings: Settings;
   weather: { readonly latest: Weather | null };
+  calendars: readonly CalendarSource[];
   /** Left out in development, where Vite serves the display. */
   web?: WebBuild;
   logger?: FastifyServerOptions['logger'];
 }
 
-export function buildApp({ settings, weather, web, logger = false }: AppOptions): FastifyInstance {
+export function buildApp({
+  settings,
+  weather,
+  calendars,
+  web,
+  logger = false,
+}: AppOptions): FastifyInstance {
   // Displays poll constantly, so logging each request would bury everything else.
   const app = Fastify({
     logger,
@@ -37,6 +51,12 @@ export function buildApp({ settings, weather, web, logger = false }: AppOptions)
       version,
       settings: { locationName, timeZone, temperatureUnit, clockFormat },
       weather: weather.latest,
+      calendars: calendars.map(({ name, color, feed }) => ({
+        name,
+        color,
+        lastUpdated: feed.lastSuccess?.toISOString() ?? null,
+      })),
+      events: combineEvents(calendars.map(({ feed }) => feed.latest ?? [])),
     }),
   );
 
@@ -46,6 +66,10 @@ export function buildApp({ settings, weather, web, logger = false }: AppOptions)
       status: 'ok',
       version,
       weather: { lastRetrievedAt: weather.latest?.fetchedAt ?? null },
+      calendars: calendars.map(({ name, feed }) => ({
+        name,
+        lastRetrievedAt: feed.lastSuccess?.toISOString() ?? null,
+      })),
     }),
   );
 

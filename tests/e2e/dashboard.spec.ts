@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { HubState } from '../../src/shared/api.ts';
-import { minutes, NOW, sampleState, sampleWeather } from '../../src/web/test-data.ts';
+import { busyEvents, minutes, NOW, sampleState, sampleWeather } from '../../src/web/test-data.ts';
 
 // The frame has Roboto and this computer may not, so the tests bring the same font.
 const roboto = readFileSync(
@@ -21,8 +21,14 @@ async function enlargeText(page: Page, scale: number) {
       root.style.setProperty(name, font.replace(/([\d.]+)px/g, (_, px) => `${px * scale}px`));
     }
   }, scale);
-  // The clock is measured again before the next frame is drawn.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  // The display measures itself again when text changes size. The page's own timers are faked, so
+  // this waits from outside until nothing moves.
+  let before = '';
+  await expect(async () => {
+    const last = before;
+    before = JSON.stringify(await measure(page));
+    expect(before).toBe(last);
+  }).toPass({ intervals: [50] });
 }
 
 async function open(page: Page, changes?: Partial<HubState>, now = NOW) {
@@ -56,7 +62,7 @@ async function pass(page: Page, ms: number) {
 const measure = (page: Page) =>
   page.evaluate(() => {
     const items: { name: string; size: number; box: DOMRect }[] = [];
-    const walker = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(document.querySelector('#root')!, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
@@ -69,15 +75,22 @@ const measure = (page: Page) =>
       const height = parseFloat(style.lineHeight) * zoom;
       const top = (text.top + text.bottom - height) / 2;
       // Text cut off with an ellipsis ends where its element does.
-      const cut = style.textOverflow === 'ellipsis';
-      const right = cut ? Math.min(text.right, parent.getBoundingClientRect().right) : text.right;
+      const cut = [parent, parent.parentElement!].find(
+        (element) => getComputedStyle(element).textOverflow === 'ellipsis',
+      );
+      const right = Math.min(text.right, cut?.getBoundingClientRect().right ?? Infinity);
+      if (right <= text.left) continue;
+      // Words that did not fit on an event's line are below it, out of sight.
+      const line = parent.closest('li');
+      if (line && text.top >= line.getBoundingClientRect().bottom - 1) continue;
       items.push({
         name: walker.currentNode.textContent!,
         size: parseFloat(style.fontSize) * zoom,
         box: new DOMRect(text.left, top, right - text.left, height),
       });
     }
-    for (const svg of document.querySelectorAll('main svg')) {
+    for (const svg of document.querySelectorAll('#root svg')) {
+      if (getComputedStyle(svg).visibility === 'hidden') continue;
       items.push({ name: 'icon', size: Infinity, box: svg.getBoundingClientRect() });
     }
     return items.map(({ name, size, box }) => ({
@@ -94,7 +107,7 @@ async function expectToFit(page: Page) {
   const { width, height } = page.viewportSize()!;
   const scroll = await page.evaluate(() => {
     const { scrollWidth, scrollHeight } = document.documentElement;
-    const main = document.querySelector('main')!;
+    const main = document.querySelector('#root > div')!;
     return [scrollWidth, scrollHeight, main.scrollWidth, main.scrollHeight];
   });
   expect(scroll).toEqual([width, height, width, height]);
@@ -115,6 +128,7 @@ async function expectToFit(page: Page) {
 }
 
 // The widest text each part has to hold, with every notice showing.
+const long = 'Quarterfinal against the Northwestern Lakeside Regional Thunderbirds';
 const widest = {
   settings: {
     ...sampleState().settings,
@@ -123,7 +137,7 @@ const widest = {
   weather: sampleWeather({
     fetchedAt: '2026-09-30T15:10:00Z',
     current: { temperature: -100, condition: 'storm', isDay: true },
-    days: [30, 1, 2, 3, 4].map((day) => ({
+    days: [30, 1, 2, 3, 4, 5, 6].map((day) => ({
       date: `2026-${day === 30 ? '09' : '10'}-${String(day).padStart(2, '0')}`,
       condition: 'storm' as const,
       high: -100,
@@ -131,70 +145,237 @@ const widest = {
       precipitationChance: 100,
     })),
   }),
+  calendars: [
+    { name: 'Out of date', color: 'pink' as const, lastUpdated: '2026-09-23T15:58:00Z' },
+    { name: `The ${long} calendar`, color: 'coral' as const, lastUpdated: null },
+  ],
+  events: Array.from({ length: 70 }, (_, i) => {
+    const day = Math.floor(i / 10);
+    const time = (minutes: string) =>
+      new Date(Date.parse(`2026-09-30T22:${minutes}-04:00`) + day * 86_400_000).toISOString();
+    return {
+      id: String(i),
+      calendar: i % 2,
+      title: long,
+      place: `${long} stadium`,
+      allDay: false,
+      start: time('00'),
+      end: time('30'),
+    };
+  }),
 };
 const WIDEST_NOW = Date.parse('2026-09-30T16:48:00Z');
 
-for (const height of [1920, 1800]) {
-  test.describe(`at 1080 x ${height}`, () => {
-    test.use({ viewport: { width: 1080, height } });
+const openWeek = (page: Page) => page.getByRole('button', { name: 'Our Week', exact: true }).tap();
+const rowsIn = (page: Page, day: RegExp) => page.getByRole('region', { name: day }).getByRole('listitem');
 
-    test('fits the usual dashboard', async ({ page }) => {
-      await open(page);
-      await expectToFit(page);
-    });
-
-    test('fits the widest text and every notice', async ({ page }) => {
-      await open(page, widest, WIDEST_NOW);
-      await page.route('/api/state', (route) => route.abort());
-      await pass(page, minutes(6));
-      await expect(page.getByText('Not updating since')).toBeVisible();
-      await expect(page.getByText('Updated 11:10 AM')).toBeVisible();
-      await expect(page.getByText('Wednesday, September 30')).toBeVisible();
-      await expectToFit(page);
-    });
-
-    test('fits with text enlarged to 130%', async ({ page }) => {
-      await open(page);
-      await enlargeText(page, 1.3);
-      await expectToFit(page);
-    });
-
-    test('fits the widest text and every notice at 130%', async ({ page }) => {
-      await open(page, widest, WIDEST_NOW);
-      await enlargeText(page, 1.3);
-      await page.route('/api/state', (route) => route.abort());
-      await pass(page, minutes(6));
-      await expect(page.getByText('Not updating since')).toBeVisible();
-      await expectToFit(page);
-    });
-
-    test('fits without weather', async ({ page }) => {
-      await open(page, { weather: null });
-      await expect(page.getByText('Weather unavailable')).toBeVisible();
-      await expectToFit(page);
-    });
-  });
+/** Every day whole, none over another, and all of them above the footer. */
+async function expectWholeWeek(page: Page) {
+  const footer = (await page.getByRole('contentinfo').boundingBox())!;
+  const days = await page.getByRole('region').all();
+  expect(days).toHaveLength(7);
+  let end = 0;
+  for (const day of days) {
+    const box = (await day.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(end - 1);
+    expect(box.height).toBeGreaterThanOrEqual(72);
+    end = box.y + box.height;
+    for (const row of await day.getByRole('listitem').all()) {
+      const { y, height } = (await row.boundingBox())!;
+      expect(y + height).toBeLessThanOrEqual(end);
+    }
+  }
+  expect(end).toBeLessThanOrEqual(footer.y + 1);
 }
 
-test('is legible from a distance', async ({ page }) => {
-  await open(page, widest, WIDEST_NOW);
-  await page.route('/api/state', (route) => route.abort());
-  await pass(page, minutes(6));
-  await expect(page.getByText('Not updating since')).toBeVisible();
-  for (const { name, size } of await measure(page)) {
-    const minimum = /^\d+:\d\d$/.test(name)
-      ? 160
-      : name === '-100°' && size > 100
-        ? 56
-        : name.includes('Open-Meteo.com')
-          ? 20
-          : 32;
-    expect(size, name).toBeGreaterThanOrEqual(minimum);
+for (const height of [1920, 1800]) {
+  for (const scale of [1, 1.3]) {
+    test.describe(`at 1080 x ${height} with text at ${scale * 100}%`, () => {
+      test.use({ viewport: { width: 1080, height } });
+      // Too many for a day to keep its details, and few enough for one line each.
+      const visits = scale === 1 ? 9 : 5;
+
+      test('fits the usual home screen', async ({ page }) => {
+        await open(page);
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        await expect(page.getByRole('listitem')).toHaveCount(3);
+      });
+
+      test('fits the busiest home screen, with the longest text and notice', async ({ page }) => {
+        await open(page, widest, WIDEST_NOW);
+        await enlargeText(page, scale);
+        await expect(page.getByText('Calendar out of date')).toBeVisible();
+        await expectToFit(page);
+        await page.route('/api/state', (route) => route.abort());
+        await pass(page, minutes(6));
+        await expect(page.getByText('Not updating since')).toBeVisible();
+        await expect(page.getByText('Updated 11:10 AM')).toBeVisible();
+        await expect(page.getByText('Wednesday, September 30')).toBeVisible();
+        await expectToFit(page);
+      });
+
+      test('shows as many events as fit, whole, and counts the rest', async ({ page }) => {
+        await open(page, { events: busyEvents() });
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        const rows = await page.getByRole('listitem').count();
+        expect(rows).toBeGreaterThanOrEqual(4);
+        const more = page.getByRole('button', { name: `${15 - rows} more today` });
+        const button = (await more.boundingBox())!;
+        const footer = (await page.getByRole('contentinfo').boundingBox())!;
+        const row = (await page.getByRole('listitem').first().boundingBox())!;
+        expect(button.y + button.height).toBeLessThanOrEqual(footer.y);
+        // Another row would not have fitted.
+        expect(button.y + button.height + row.height + 24).toBeGreaterThan(footer.y);
+        await more.tap();
+        await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+        await expect(page.getByRole('listitem')).toHaveCount(16);
+      });
+
+      test('fits without weather', async ({ page }) => {
+        await open(page, { weather: null });
+        await enlargeText(page, scale);
+        await expect(page.getByText('Weather unavailable')).toBeVisible();
+        await expectToFit(page);
+        await openWeek(page);
+        await expectToFit(page);
+        await expectWholeWeek(page);
+      });
+
+      test('fits a quiet week, with days of equal height', async ({ page }) => {
+        await open(page, { events: [] });
+        await enlargeText(page, scale);
+        await openWeek(page);
+        await expect(page.getByText('Nothing planned')).toHaveCount(7);
+        await expectToFit(page);
+        await expectWholeWeek(page);
+        const heights = await page
+          .getByRole('region')
+          .evaluateAll((days) => days.map((day) => Math.round(day.getBoundingClientRect().height)));
+        expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+      });
+
+      test('shows a usual week with end times and places', async ({ page }) => {
+        await open(page);
+        await openWeek(page);
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        await expectWholeWeek(page);
+        await expect(rowsIn(page, /Today/)).toHaveCount(4);
+        await expect(page.getByText('to 6:00 PM')).toBeVisible();
+        await expect(page.getByText('Grandma’s house')).toBeVisible();
+      });
+
+      test('fits the fullest week without scrolling, and counts what is hidden', async ({ page }) => {
+        await open(page, widest, WIDEST_NOW);
+        await openWeek(page);
+        await enlargeText(page, scale);
+        await expect(page.getByText('Out of date was last updated on Sep 23')).toBeVisible();
+        await expectToFit(page);
+        await expectWholeWeek(page);
+        for (const day of await page.getByRole('region').all()) {
+          const rows = await day.getByRole('listitem').count();
+          expect(rows).toBeGreaterThanOrEqual(2);
+          await expect(day.getByText(`${10 - rows + 1} more`)).toBeVisible();
+        }
+      });
+
+      test('makes room for a full day by putting events on one line', async ({ page }) => {
+        await open(page, { events: busyEvents(visits) });
+        await openWeek(page);
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        await expectWholeWeek(page);
+        await expect(page.getByText('to 6:00 PM')).toHaveCount(0);
+        // The other days have room to keep their details.
+        await expect(page.getByText('to 10:30 AM')).toBeVisible();
+        await expect(page.getByText('to 5:00 PM')).toBeVisible();
+        await expect(rowsIn(page, /Today/)).toHaveCount(4 + visits);
+      });
+
+      test('gives a long title the whole line, and never cuts the calendar name', async ({ page }) => {
+        const events = busyEvents(visits).map((event, i) =>
+          event.title === 'Visit 1' ? { ...event, title: long } : { ...event, id: String(i) },
+        );
+        await open(page, { events });
+        await openWeek(page);
+        await enlargeText(page, scale);
+        await expectWholeWeek(page);
+        const parts = (title: string) =>
+          rowsIn(page, /Today/).filter({ hasText: title }).evaluate((row) => {
+            const [title, name] = [...row.lastElementChild!.children].map((e) => e.getBoundingClientRect());
+            const { right, bottom } = row.lastElementChild!.getBoundingClientRect();
+            return { unused: right - title!.right, nameShown: name!.top < bottom, nameRight: name!.right, right };
+          });
+        const cut = await parts(long);
+        expect(cut.unused).toBeLessThan(1);
+        expect(cut.nameShown).toBe(false);
+        const usual = await parts('Breakfast');
+        expect(usual.nameShown).toBe(true);
+        expect(usual.nameRight).toBeLessThanOrEqual(usual.right);
+      });
+
+      test('scrolls a full day under fixed navigation, with nothing cut off', async ({ page }) => {
+        await open(page, widest, WIDEST_NOW);
+        await enlargeText(page, scale);
+        await openWeek(page);
+        await page.getByRole('button', { name: 'Open Thursday' }).tap();
+        const events = page.getByTestId('events');
+        const size = await events.evaluate((e) => [e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight]);
+        expect(size[0]).toBe(size[1]);
+        expect(size[2]).toBeGreaterThan(size[3]!);
+        const bar = await page.getByRole('navigation').boundingBox();
+        const last = page.getByRole('listitem').last();
+        await expect(last).not.toBeInViewport();
+        await page.mouse.move(540, 900);
+        await page.mouse.wheel(0, 9000);
+        await expect(last).toBeInViewport({ ratio: 1 });
+        expect(await page.getByRole('navigation').boundingBox()).toEqual(bar);
+        for (const { name, left, right } of await measure(page)) {
+          expect(left, name).toBeGreaterThanOrEqual(0);
+          expect(right, name).toBeLessThanOrEqual(1080);
+        }
+      });
+
+      test('has controls large enough to touch', async ({ page }) => {
+        await open(page, { events: busyEvents() });
+        await enlargeText(page, scale);
+        const check = async (count: number) => {
+          await expect(page.getByRole('button')).toHaveCount(count);
+          for (const button of await page.getByRole('button').all()) {
+            const box = (await button.boundingBox())!;
+            expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(72);
+            expect(box.y + box.height).toBeLessThanOrEqual(height);
+          }
+        };
+        await check(3);
+        await openWeek(page);
+        await check(9);
+        await page.getByRole('button', { name: 'Open Today' }).tap();
+        await check(3);
+      });
+    });
   }
-  const sizeOf = (selector: string) =>
-    page.locator(selector).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
-  expect(await sizeOf('time')).toBeGreaterThanOrEqual(160);
-  expect(await sizeOf('[data-testid=temperature]')).toBeGreaterThanOrEqual(56);
+}
+
+test('is legible from a distance, and up close on Our Week', async ({ page }) => {
+  await open(page, widest, WIDEST_NOW);
+  const check = async (smallest: number) => {
+    for (const { name, size } of await measure(page)) {
+      const minimum = /^\d+:\d\d$/.test(name) ? 160 : name.includes('Open-Meteo.com') ? 20 : smallest;
+      expect(size, name).toBeGreaterThanOrEqual(minimum);
+    }
+  };
+  await check(32);
+  const temperature = page.getByTestId('temperature');
+  expect(
+    await temperature.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
+  ).toBeGreaterThanOrEqual(56);
+  await openWeek(page);
+  await check(24);
+  await page.getByRole('button', { name: 'Open Today' }).tap();
+  await check(32);
 });
 
 test('keeps the clock one size when its hour gains a digit', async ({ page }) => {
@@ -230,7 +411,9 @@ test('moves nothing when the connection notice appears and goes', async ({ page 
   const during = await positions();
   // The notice brings its own icon, and nothing else.
   expect(during).toHaveLength(before.length + 1);
-  expect(during).toEqual(expect.arrayContaining(before));
+  // The credit moves aside, onto two lines.
+  const others = before.filter(({ name }) => !name.includes('Open-Meteo'));
+  expect(during).toEqual(expect.arrayContaining(others));
 
   await page.unroute('/api/state');
   await pass(page, minutes(1));
@@ -242,7 +425,9 @@ test('stays on the dashboard when the credit is touched', async ({ page }) => {
   await open(page);
   const address = page.url();
   await page.getByText('Open-Meteo.com').tap();
-  await expect(page.locator('time')).toBeVisible();
+  await openWeek(page);
+  await page.getByText('Open-Meteo.com').tap();
+  await expect(page.getByRole('region')).toHaveCount(7);
   expect(page.url()).toBe(address);
 });
 

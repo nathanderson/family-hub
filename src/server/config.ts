@@ -1,10 +1,18 @@
 import { readFileSync } from 'node:fs';
-import type { Settings } from '../shared/api.ts';
+import { CALENDAR_COLORS, type CalendarColor, type Settings } from '../shared/api.ts';
+
+export interface CalendarConfig {
+  name: string;
+  color: CalendarColor;
+  /** Often a secret: whoever has it can read the calendar. Never log it or send it to displays. */
+  url: string;
+}
 
 export interface Config extends Settings {
   latitude: number;
   longitude: number;
   port: number;
+  calendars: CalendarConfig[];
 }
 
 /** A problem the household can fix, with a message written for them. */
@@ -18,6 +26,7 @@ const KNOWN = [
   'temperatureUnit',
   'clockFormat',
   'port',
+  'calendars',
 ];
 
 function isTimeZone(value: string): boolean {
@@ -29,6 +38,44 @@ function isTimeZone(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Returns null for anything that is not a web address. */
+function feedAddress(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value.trim().replace(/^webcals?:/i, 'https:'));
+  return url && /^https?:$/.test(url.protocol) ? url.href : null;
+}
+
+/** Messages name the calendar and never quote its address. */
+function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
+  if (!Array.isArray(input)) {
+    problems.push('"calendars" must be a list.');
+    return [];
+  }
+  return input.map((item: unknown, i): CalendarConfig => {
+    const raw = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+    const which = `Calendar ${i + 1}${name && ` ("${name}")`}`;
+    if (!name) problems.push(`${which}: "name" must be a name to show on the display.`);
+    if (!CALENDAR_COLORS.includes(raw.color as CalendarColor)) {
+      problems.push(`${which}: "color" must be one of ${CALENDAR_COLORS.join(', ')}.`);
+    }
+    const url = feedAddress(raw.url);
+    if (!url) problems.push(`${which}: "url" must be a web address.`);
+    if (Object.keys(raw).some((key) => !['name', 'color', 'url'].includes(key))) {
+      problems.push(`${which}: only "name", "color" and "url" can be set.`);
+    }
+    return { name, color: raw.color as CalendarColor, url: url ?? '' };
+  });
+}
+
+/** JavaScript's own message can quote the file, which holds secret addresses. */
+function jsonProblem(error: unknown): string {
+  const position = /line \d+ column \d+/.exec((error as Error).message);
+  return position
+    ? `look near ${position[0]}`
+    : 'check for a missing or extra comma, bracket or quotation mark';
 }
 
 export function parseConfig(input: unknown): Config {
@@ -79,6 +126,7 @@ export function parseConfig(input: unknown): Config {
       (v) => Number.isInteger(v) && between(1, 65535)(v),
       'must be a whole number from 1 to 65535',
     ),
+    calendars: parseCalendars(raw.calendars ?? [], problems),
   };
 
   // Catches misspelled optional settings, which would otherwise be ignored silently.
@@ -105,7 +153,7 @@ export function loadConfig(path: string, examplePath: string): Config {
   try {
     json = JSON.parse(text);
   } catch (error) {
-    throw new ConfigError(`${path} is not valid JSON: ${(error as Error).message}`);
+    throw new ConfigError(`${path} is not valid JSON: ${jsonProblem(error)}.`);
   }
   return parseConfig(json);
 }

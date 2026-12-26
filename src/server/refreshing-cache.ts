@@ -1,20 +1,19 @@
-import type { Weather } from '../shared/api.ts';
-
 export const REFRESH_MS = 10 * 60_000;
 export const RETRY_MS = 60_000;
 
 /**
- * Keeps the last weather that was retrieved. Reading it never causes a request, so the number of
- * open displays has no effect on the weather source.
+ * Keeps the last value that was retrieved from one source. Reading it never causes a request, so
+ * the number of open displays has no effect on the source.
  */
-export class WeatherCache {
-  latest: Weather | null = null;
+export class RefreshingCache<T> {
+  latest: T | null = null;
+  lastSuccess: Date | null = null;
   #timer: NodeJS.Timeout | undefined;
   #stopped = false;
-  readonly #retrieve: () => Promise<Weather>;
+  readonly #retrieve: () => Promise<T>;
   readonly #onError: (error: unknown) => void;
 
-  constructor(retrieve: () => Promise<Weather>, onError: (error: unknown) => void) {
+  constructor(retrieve: () => Promise<T>, onError: (error: unknown) => void) {
     this.#retrieve = retrieve;
     this.#onError = onError;
   }
@@ -23,6 +22,7 @@ export class WeatherCache {
     let delay = REFRESH_MS;
     try {
       this.latest = await this.#retrieve();
+      this.lastSuccess = new Date();
     } catch (error) {
       delay = RETRY_MS;
       this.#onError(error);

@@ -96,7 +96,7 @@ function drawingFor(condition: Condition, isDay: boolean): keyof typeof drawings
 interface Props {
   condition: Condition;
   isDay?: boolean;
-  size: 'icon-md' | 'icon-lg';
+  size: 'icon-sm' | 'icon-day' | 'icon-md' | 'icon-weather';
   /** Read out by screen readers. Leave out when the same words are beside the icon. */
   label?: string;
 }

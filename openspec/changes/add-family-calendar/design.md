@@ -57,7 +57,7 @@ events:    [{ id, calendar: index, title, place?, start, end, allDay }]
 
 Timed events carry instants. All-day events carry calendar dates, because turning them into instants shifts them by a day in some zones. As iCal does, their end date is the day after the last day.
 
-The display needs only four days. The rest let it roll past midnight and survive a long outage without new data. The display groups events by day, filters ended ones and works out what fits.
+The display needs seven days. The eighth lets the week stay complete just after midnight, before new data arrives. The weather forecast covers eight days for the same reason. After a longer outage, days the data does not reach say that there are no events to show. The display groups events by day, filters ended ones and works out what fits.
 
 Descriptions, guests and links are dropped on the hub, and cancelled events are removed.
 
@@ -77,32 +77,48 @@ Results stay in memory. After a hub restart during an internet outage, calendars
 
 ### Screens are component state
 
-With two screens, a `useState` value is enough. The display always loads on Home, so there is no address to restore and no router. The idle timer restarts on any pointer or scroll event. A reload for a new version waits until the display has been idle, so it does not interrupt someone.
+With two screens and a page for one day, a `useState` value is enough. The display always loads on Home, so there is no address to restore and no router. The idle timer restarts on any pointer or scroll event. A reload for a new version waits until the display has been idle, so it does not interrupt someone.
 
 ### Home gives up the forecast and a smaller clock
 
 ```
-Home                             Calendar
+Home                             Our Week
 +---------------------------+    +---------------------------+
-| 10:42 AM       48  icon   |    | Today, Fri Dec 25  54/37  |
-| Friday, Dec 25   54 / 37  |    |  All day  Christmas       |
-+---------------------------+    |  4:00 PM  Dinner, Gma's   |
-| Today                     |    | Saturday           51/39  |
-|  All day  Christmas       |    |  9:00 AM  Game, Field 2   |
-|  4:00 PM  Dinner, Gma's   |    | Sunday             47/38  |
-|  +2 more                  |    |  Nothing planned          |
-| (chores join here later)  |    | Monday             52/34  |
+| 10:42 AM       48  icon   |    | Today 25  All day Christm |
+| Friday, Dec 25   54 / 37  |    |  54/37    4:00 PM Dinner  |
++---------------------------+    |  Sat 26   9:00 AM Game    |
+| Today                     |    |  Sun 27   Nothing planned |
+|  All day  Christmas       |    |  Mon 28   4:00 PM Practic |
+|  4:00 PM  Dinner, Gma's   |    |  Tue 29   Nothing planned |
+|  +2 more                  |    |  Wed 30   7:00 PM Movie   |
+| (chores join here later)  |    |  Thu 31   Nothing planned |
 +---------------------------+    +---------------------------+
 | notice             credit |    | notice             credit |
-|     Home     Calendar     |    |     Home     Calendar     |
+|     Home     Our Week     |    |     Home     Our Week     |
 +---------------------------+    +---------------------------+
 ```
 
 The clock stays at 160 px or more and the temperature at 56 px or more, as the specs require. The precipitation chance stays on Home. Final sizes come from the design work, which is the first task group, because this replaces a layout that was already approved.
 
+### The week is seven rows that share one screen
+
+Seven columns on a portrait screen would be about 135 px each, a few letters wide. Rows give titles the full width, and a busy day can take height from quiet ones.
+
+People open Our Week when they are standing at the display, so it uses smaller text than Home: 28 px for events and 24 px for details, before the frame's 130% enlargement. That is enough for a usual week with end times and places. The display measures its rows and takes these steps only as far as it has to:
+
+1. Every event has its details.
+2. Days change to one line for each event, the busiest first.
+3. The fullest days are cut to a count such as "3 more".
+
+On one line, a long title takes the place of the calendar's name, because the family's real week showed names squeezing titles until neither could be read. The color stays, and the day in full gives the name. Touching a day opens it in full, at Home's text size.
+
+The week starts today rather than on a Sunday, so that it never shows days that have passed. The hub also has no events from before today.
+
+*Alternative:* the first version listed four days at Home's text size and scrolled. The owner preferred to see the whole week.
+
 ### Calendar colors are named
 
-The configuration uses color names from a fixed set of six in the design system, chosen to read clearly on both backgrounds and to differ in lightness as well as hue. Free hex values would allow unreadable choices. Every event also shows its calendar's name, so color is never the only cue. Chores will use the same set for people.
+The configuration uses color names from a fixed set of six in the design system, chosen to read clearly on both backgrounds and to differ in lightness as well as hue. Free hex values would allow unreadable choices. The calendar's name goes with the color wherever there is room, and always on Home and on a day in full. Chores will use the same set for people.
 
 ## Risks / Trade-offs
 

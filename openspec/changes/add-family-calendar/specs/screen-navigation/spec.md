@@ -10,8 +10,12 @@ Lets anyone move between the display's screens with one touch, and makes sure th
 The display SHALL show a navigation bar at the bottom of every screen, with one labeled destination for each screen and the current one marked by more than color.
 
 #### Scenario: Open the calendar
-- **WHEN** someone touches Calendar
-- **THEN** the Calendar screen opens with Calendar marked as current
+- **WHEN** someone touches Our Week
+- **THEN** the week opens with Our Week marked as current
+
+#### Scenario: Inside a screen
+- **WHEN** one day of the week is open
+- **THEN** Our Week is still marked as current, and touching it returns to the week
 
 #### Scenario: While the hub is unreachable
 - **WHEN** the display has data but cannot reach the hub
@@ -28,9 +32,9 @@ Every control on the display SHALL be at least 72 CSS pixels high and wide.
 The display SHALL return to the home screen after 2 minutes without a touch, and SHALL open on the home screen whenever it loads.
 
 #### Scenario: Left on the calendar
-- **WHEN** the Calendar screen is open and nobody touches the display for 2 minutes
+- **WHEN** Our Week or one of its days is open and nobody touches the display for 2 minutes
 - **THEN** the home screen is shown
 
 #### Scenario: Still reading
-- **WHEN** someone scrolls the Calendar screen before the 2 minutes are up
+- **WHEN** someone scrolls a day's events before the 2 minutes are up
 - **THEN** the 2 minutes start again

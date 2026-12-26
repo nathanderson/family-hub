@@ -1,103 +1,83 @@
+.weather {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .current {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.temperature {
+  font: var(--text-temperature-compact);
+  letter-spacing: var(--tracking-tight);
 }
 
 .details {
   flex: 1;
   min-width: 0;
+  padding-left: var(--space-1);
 }
 
-.place {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  font: var(--text-body);
-  color: var(--ink-muted);
-}
-
-.location {
+.details > * {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.updated {
-  flex-shrink: 0;
-}
-
-/* The margin lines the digits up with the text around them by eye. */
-.temperature {
-  margin-left: -6px;
-  font: var(--text-temperature);
-  letter-spacing: var(--tracking-tight);
-}
-
 /* Keeps its height when there are no words for the condition. */
-.condition {
-  margin: 0;
-  min-height: 72px;
-  font: var(--text-heading);
+.details h2 {
+  min-height: 48px;
+  font: var(--text-body);
+}
+
+.details p {
+  font: var(--text-label);
+  color: var(--ink-muted);
 }
 
 .outlook {
   margin: 0;
-  padding-top: var(--space-3);
-  border-top: 2px solid var(--line);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  gap: 40px;
+  font: var(--text-label);
 }
 
 .figure {
   display: flex;
-  flex-direction: column;
   gap: var(--space-1);
 }
 
 .figure dt {
-  font: var(--text-label);
   color: var(--ink-muted);
 }
 
 .figure dd {
   margin: 0;
-  font: var(--text-figure);
 }
 
 .figure .rain {
   color: var(--rain);
 }
 
-.forecast {
-  margin: 0;
-  padding: var(--space-4) var(--space-3);
-  list-style: none;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
 .day {
+  margin-left: auto;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: var(--space-2);
-}
-
-.weekday {
   font: var(--text-body);
-  color: var(--ink-muted);
 }
 
-.high {
-  font: var(--text-figure);
+.dayNear {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--text-label-near);
 }
 
 .low {
-  font: var(--text-figure-small);
   color: var(--ink-muted);
 }

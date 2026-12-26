@@ -5,12 +5,12 @@ const MINUTE = 60_000;
 const OLD_AFTER = 60 * MINUTE;
 const UNAVAILABLE_AFTER = 6 * 60 * MINUTE;
 const NOT_UPDATING_AFTER = 5 * MINUTE;
-const FORECAST_DAYS = 4;
 
 export interface WeatherView {
   current: Weather['current'];
   today: DayForecast;
-  next: DayForecast[];
+  /** The forecast by date, which can include days that have passed. */
+  days: DayForecast[];
   /** When the weather was retrieved, given only once it is old enough to mention. */
   oldSince: number | null;
 }
@@ -33,7 +33,7 @@ export function viewWeather(
   return {
     current: weather.current,
     today,
-    next: weather.days.filter((day) => day.date > date).slice(0, FORECAST_DAYS),
+    days: weather.days,
     oldSince: age > OLD_AFTER ? fetchedAt : null,
   };
 }

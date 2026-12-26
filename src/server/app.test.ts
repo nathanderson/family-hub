@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { Weather } from '../shared/api.ts';
 import { buildApp } from './app.ts';
+import { fetchOccurrences } from './calendar-feed.ts';
 import type { Config } from './config.ts';
+import { RefreshingCache } from './refreshing-cache.ts';
 import { readWebBuild } from './web-build.ts';
 
 const config: Config = {
@@ -15,6 +17,7 @@ const config: Config = {
   temperatureUnit: 'fahrenheit',
   clockFormat: '12h',
   port: 8080,
+  calendars: [],
 };
 const weather: Weather = {
   fetchedAt: '2026-12-25T15:00:00.000Z',
@@ -34,7 +37,7 @@ function webBuild(asset = 'index-abc.js') {
 }
 
 test('sends settings and weather, and never the coordinates', async () => {
-  const app = buildApp({ settings: config, weather: { latest: weather } });
+  const app = buildApp({ settings: config, weather: { latest: weather }, calendars: [] });
   const state = await app.inject('/api/state');
   expect(state.json()).toEqual({
     version: 'development',
@@ -45,6 +48,8 @@ test('sends settings and weather, and never the coordinates', async () => {
       clockFormat: '12h',
     },
     weather,
+    calendars: [],
+    events: [],
   });
   expect(state.headers['cache-control']).toBe('no-store');
   const health = await app.inject('/api/health');
@@ -55,12 +60,13 @@ test('sends settings and weather, and never the coordinates', async () => {
 
 test('reports health with and without weather', async () => {
   const source: { latest: Weather | null } = { latest: null };
-  const app = buildApp({ settings: config, weather: source });
+  const app = buildApp({ settings: config, weather: source, calendars: [] });
   expect((await app.inject('/api/state')).json().weather).toBeNull();
   expect((await app.inject('/api/health')).json()).toEqual({
     status: 'ok',
     version: 'development',
     weather: { lastRetrievedAt: null },
+    calendars: [],
   });
   source.latest = weather;
   expect((await app.inject('/api/health')).json().weather.lastRetrievedAt).toBe(weather.fetchedAt);
@@ -68,7 +74,7 @@ test('reports health with and without weather', async () => {
 
 test('serves the display with the right caching and its own version', async () => {
   const web = webBuild();
-  const app = buildApp({ settings: config, weather: { latest: null }, web });
+  const app = buildApp({ settings: config, weather: { latest: null }, calendars: [], web });
   const page = await app.inject('/');
   expect(page.headers['content-type']).toContain('text/html');
   expect(page.headers['cache-control']).toBe('no-cache');
@@ -89,4 +95,67 @@ test('changes version only when the build changes', () => {
 
 test('says how to fix a missing build', () => {
   expect(() => readWebBuild('/nowhere')).toThrow('npm run build');
+});
+
+test('sends working, failing and never-retrieved calendars, and never their addresses', async () => {
+  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+  const event = `BEGIN:VEVENT\nUID:mum@example.com\nSUMMARY:Trip\nDTSTART;VALUE=DATE:${day}\nRRULE:FREQ=DAILY;COUNT=3\nDESCRIPTION:Door code 4321\nATTENDEE:mailto:dad@example.com\nEND:VEVENT`;
+  const feed = `BEGIN:VCALENDAR\n${event}\nEND:VCALENDAR`;
+  const log: string[] = [];
+  let online = true;
+  const answers: Record<string, () => Promise<Response>> = {
+    family: async () => new Response(feed),
+    sports: async () => {
+      if (online) return new Response(feed);
+      throw new TypeError('fetch failed: https://feeds.example/secret-sports', {
+        cause: Object.assign(new Error('feeds.example'), { code: 'ENOTFOUND' }),
+      });
+    },
+    work: async () => new Response('secret-work', { status: 404 }),
+    school: async () => new Response('<html>Sign in to secret-school</html>'),
+  };
+  const calendars = Object.keys(answers).map((name) => ({
+    name,
+    color: 'teal' as const,
+    feed: new RefreshingCache(
+      async () => {
+        const url = `https://feeds.example/secret-${name}`;
+        return (await fetchOccurrences(url, 'America/New_York', answers[name] as typeof fetch))
+          .occurrences;
+      },
+      (error) => log.push(`${name}: ${(error as Error).message}`),
+    ),
+  }));
+  const start = () => Promise.all(calendars.map(({ feed }) => feed.start()));
+  await start();
+  online = false;
+  await start();
+  for (const { feed } of calendars) feed.stop();
+
+  const app = buildApp({ settings: config, weather: { latest: null }, calendars });
+  const response = await app.inject('/api/state');
+  const state = response.json();
+  expect(state.calendars).toEqual([
+    { name: 'family', color: 'teal', lastUpdated: expect.any(String) },
+    { name: 'sports', color: 'teal', lastUpdated: expect.any(String) },
+    { name: 'work', color: 'teal', lastUpdated: null },
+    { name: 'school', color: 'teal', lastUpdated: null },
+  ]);
+  // The invitation is on two calendars, and belongs to the first.
+  expect(state.events.length).toBeGreaterThan(0);
+  for (const event of state.events) {
+    expect(event.calendar).toBe(0);
+    expect(Object.keys(event).sort()).toEqual(
+      ['allDay', 'calendar', 'end', 'id', 'place', 'start', 'title'],
+    );
+  }
+  expect(log).toEqual([
+    'work: the address answered 404',
+    'school: the address did not return a calendar',
+    'sports: the request failed (ENOTFOUND)',
+    'work: the address answered 404',
+    'school: the address did not return a calendar',
+  ]);
+  const health = (await app.inject('/api/health')).body;
+  expect(response.body + health + log.join()).not.toMatch(/secret|feeds\.example|4321|@example/);
 });

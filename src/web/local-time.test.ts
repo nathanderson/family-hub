@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { clockTime, dateText, localDate, timeText, weekdayOf } from './local-time.ts';
+import { clockTime, dateText, localDate, shortDate, timeText, weekdayOf } from './local-time.ts';
 
 const NY = 'America/New_York';
 const at = (iso: string) => Date.parse(iso);
@@ -32,5 +32,7 @@ test('follows daylight saving changes', () => {
 });
 
 test('names the weekday of a calendar date', () => {
-  expect(weekdayOf('2026-12-26')).toBe('Sat');
+  expect(weekdayOf('2026-12-26')).toBe('Saturday');
+  expect(weekdayOf('2026-12-26', 'short')).toBe('Sat');
+  expect(shortDate('2027-01-04')).toBe('Jan 4');
 });

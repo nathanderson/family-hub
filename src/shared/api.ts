@@ -38,14 +38,47 @@ export interface Weather {
   days: DayForecast[];
 }
 
+/** Names of colors in the design system. */
+export const CALENDAR_COLORS = ['coral', 'lime', 'green', 'teal', 'violet', 'pink'] as const;
+export type CalendarColor = (typeof CALENDAR_COLORS)[number];
+
+export interface Calendar {
+  name: string;
+  color: CalendarColor;
+  /** When the hub last retrieved this, as an ISO 8601 time, or null if it has not yet. */
+  lastUpdated: string | null;
+}
+
+/** The days, starting with the day of the last update, that a calendar's events cover. */
+export const CALENDAR_DAYS = 8;
+
+/** One occurrence of an event. */
+export interface CalendarEvent {
+  id: string;
+  /** Position in the list of calendars. */
+  calendar: number;
+  title: string;
+  place: string | null;
+  allDay: boolean;
+  /**
+   * ISO 8601 times, or for all-day events YYYY-MM-DD dates. The end is not part of the event, so
+   * an all-day event ends on the day after its last.
+   */
+  start: string;
+  end: string;
+}
+
 export interface HubState {
   version: string;
   settings: Settings;
   weather: Weather | null;
+  calendars: Calendar[];
+  events: CalendarEvent[];
 }
 
 export interface Health {
   status: 'ok';
   version: string;
   weather: { lastRetrievedAt: string | null };
+  calendars: { name: string; lastRetrievedAt: string | null }[];
 }

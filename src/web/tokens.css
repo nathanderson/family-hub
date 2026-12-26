@@ -11,6 +11,12 @@
   --sun: #ffc44d;
   --rain: #6fbef5;
   --cloud: #cbd5de;
+  --coral: #f06a45;
+  --lime: #e9f2a4;
+  --green: #62cf50;
+  --teal: #8fd0d0;
+  --violet: #a27dfa;
+  --pink: #c584b0;
 
   --space-1: 8px;
   --space-2: 16px;
@@ -26,6 +32,8 @@
   --icon-sm: 40px;
   --icon-md: 112px;
   --icon-lg: 264px;
+  --icon-weather: 144px;
+  --icon-day: 64px;
 
   --font-sans: Roboto, system-ui, sans-serif;
 
@@ -38,5 +46,9 @@
   --text-body: 500 36px/48px var(--font-sans);
   --text-label: 500 32px/40px var(--font-sans);
   --text-credit: 500 22px/28px var(--font-sans);
+  --text-clock-compact: 500 208px/208px var(--font-sans);
+  --text-temperature-compact: 500 112px/112px var(--font-sans);
+  --text-body-near: 500 28px/36px var(--font-sans);
+  --text-label-near: 500 24px/32px var(--font-sans);
   --tracking-tight: -0.03em;
 }

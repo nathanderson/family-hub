@@ -8,3 +8,7 @@ body {
   /* The display has nothing to select, and a long press should not start doing so. */
   user-select: none;
 }
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}

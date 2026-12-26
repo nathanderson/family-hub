@@ -1,4 +1,4 @@
-import type { HubState, Weather } from '../shared/api.ts';
+import type { Calendar, CalendarEvent, HubState, Weather } from '../shared/api.ts';
 
 /** 10:42 AM on Friday, December 25 in New York, as on the designed screens. */
 export const NOW = Date.parse('2026-12-25T15:42:00Z');
@@ -22,9 +22,51 @@ export function sampleState(changes: Partial<HubState> = {}): HubState {
       clockFormat: '12h',
     },
     weather: sampleWeather(),
+    calendars: sampleCalendars(),
+    events: sampleEvents(),
     ...changes,
   };
 }
+
+export const sampleCalendars = (): Calendar[] => {
+  const lastUpdated = new Date(NOW - minutes(3)).toISOString();
+  return [
+    { name: 'Family', color: 'teal', lastUpdated },
+    { name: 'Soccer', color: 'lime', lastUpdated },
+  ];
+};
+
+const timed = (calendar: number, title: string, start: string, end: string, place?: string) => ({
+  id: `${title} ${start}`,
+  calendar,
+  title,
+  place: place ?? null,
+  allDay: false,
+  start: new Date(`${start}-05:00`).toISOString(),
+  end: new Date(`${end}-05:00`).toISOString(),
+});
+
+export const sampleEvents = (): CalendarEvent[] => [
+  {
+    ...timed(0, 'Christmas', '2026-12-25T00:00', '2026-12-25T00:00'),
+    allDay: true,
+    start: '2026-12-25',
+    end: '2026-12-26',
+  },
+  timed(0, 'Breakfast', '2026-12-25T08:00', '2026-12-25T09:00'),
+  timed(0, 'Dinner', '2026-12-25T16:00', '2026-12-25T18:00', 'Grandma’s house'),
+  timed(0, 'Flight to Denver', '2026-12-25T22:00', '2026-12-26T02:15', 'Terminal B'),
+  timed(1, 'Winter tournament', '2026-12-26T09:00', '2026-12-26T10:30', 'Field 2'),
+  timed(1, 'Practice', '2026-12-28T16:00', '2026-12-28T17:00'),
+];
+
+/** More on Christmas Day, by default too many for Home and for Our Week. */
+export const busyEvents = (visits = 12): CalendarEvent[] => [
+  ...sampleEvents(),
+  ...Array.from({ length: visits }, (_, i) =>
+    timed(i % 2, `Visit ${i + 1}`, `2026-12-25T${12 + Math.floor(i / 2)}:15`, `2026-12-25T${12 + Math.floor(i / 2)}:45`),
+  ),
+];
 
 export function sampleWeather(changes: Partial<Weather> = {}): Weather {
   return {
@@ -37,6 +79,8 @@ export function sampleWeather(changes: Partial<Weather> = {}): Weather {
       day('2026-12-28', 'partly', 51.8, 33.7, 5),
       day('2026-12-29', 'clear', 56.3, 36.1, 0),
       day('2026-12-30', 'snow', 38.9, 28.4, null),
+      day('2026-12-31', 'cloudy', 44, 30, 15),
+      day('2027-01-01', 'clear', 41, 27, 5),
     ],
     ...changes,
   };

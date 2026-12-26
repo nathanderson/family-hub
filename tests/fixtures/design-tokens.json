@@ -64,6 +64,48 @@
           "dark": "#cbd5de"
         },
         "usage": "Clouds, fog and the moon in weather icons."
+      },
+      {
+        "name": "coral",
+        "value": {
+          "dark": "#f06a45"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "lime",
+        "value": {
+          "dark": "#e9f2a4"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "green",
+        "value": {
+          "dark": "#62cf50"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "teal",
+        "value": {
+          "dark": "#8fd0d0"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "violet",
+        "value": {
+          "dark": "#a27dfa"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "pink",
+        "value": {
+          "dark": "#c584b0"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
       }
     ]
   },
@@ -148,6 +190,42 @@
             "letterSpacing": "0",
             "sample": "Weather data by Open-Meteo.com",
             "usage": "Data source credit only."
+          },
+          {
+            "name": "clock-compact",
+            "fontSize": "208px",
+            "lineHeight": "208px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "10:42",
+            "usage": "The time on the home screen, above the day's events."
+          },
+          {
+            "name": "temperature-compact",
+            "fontSize": "112px",
+            "lineHeight": "112px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "48°",
+            "usage": "Current temperature on the home screen, above the day's events."
+          },
+          {
+            "name": "body-near",
+            "fontSize": "28px",
+            "lineHeight": "36px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Soccer practice",
+            "usage": "Events on Our Week, which is read up close. Never on the home screen."
+          },
+          {
+            "name": "label-near",
+            "fontSize": "24px",
+            "lineHeight": "32px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Family · 12 Main Street",
+            "usage": "What goes with body-near: end times, calendars, places and forecasts on Our Week."
           }
         ]
       }
@@ -222,6 +300,16 @@
         "name": "icon-lg",
         "value": "264px",
         "usage": "Current conditions icon."
+      },
+      {
+        "name": "icon-weather",
+        "value": "144px",
+        "usage": "Current conditions icon on the home screen, above the day's events."
+      },
+      {
+        "name": "icon-day",
+        "value": "64px",
+        "usage": "Forecast icon beside a day heading."
       }
     ]
   }

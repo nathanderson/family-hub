@@ -60,7 +60,13 @@ export function localHour(time: number, timeZone: string): number {
   return Number(format(timeZone, { hour: '2-digit', hourCycle: 'h23' }, time).hour);
 }
 
-/** The short weekday of a YYYY-MM-DD date. */
-export function weekdayOf(date: string): string {
-  return format('UTC', { weekday: 'short' }, Date.parse(date)).weekday ?? '';
+/** The weekday of a YYYY-MM-DD date, such as "Friday" or "Fri". */
+export function weekdayOf(date: string, length: 'long' | 'short' = 'long'): string {
+  return format('UTC', { weekday: length }, Date.parse(date)).weekday ?? '';
+}
+
+/** A YYYY-MM-DD date without its year, such as "Dec 25". */
+export function shortDate(date: string): string {
+  const { month, day } = format('UTC', { month: 'short', day: 'numeric' }, Date.parse(date));
+  return `${month} ${day}`;
 }
