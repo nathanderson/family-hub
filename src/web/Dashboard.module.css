@@ -10,6 +10,7 @@
 }
 
 .header {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -21,6 +22,18 @@
   align-items: baseline;
   gap: var(--space-3);
   margin-left: -14px;
+}
+
+/* Holds an unseen clock at full size, to measure whether it fits. */
+.clockSpace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.clockSpace > * {
+  width: max-content;
 }
 
 .time {

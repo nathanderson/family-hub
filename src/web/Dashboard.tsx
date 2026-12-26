@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { HubState, Settings } from '../shared/api.ts';
 import styles from './Dashboard.module.css';
 import { isNotUpdating, viewWeather } from './freshness.ts';
@@ -5,11 +6,42 @@ import { clockTime, dateText, timeText } from './local-time.ts';
 import { Message } from './Message.tsx';
 import { Weather } from './Weather.tsx';
 
+/**
+ * How much to shrink the clock so that it fits, at most 1. Android can enlarge all text, and the
+ * clock is the one line with no room to grow. Measuring a stand-in with four digits, rather than
+ * the time itself, keeps the size the same all day.
+ */
+function useClockFit() {
+  const space = useRef<HTMLDivElement>(null);
+  const widest = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useLayoutEffect(() => {
+    const update = () => {
+      const available = space.current!.clientWidth;
+      const needed = widest.current!.offsetWidth;
+      setFit(needed > available ? available / needed : 1);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(space.current!);
+    observer.observe(widest.current!);
+    return () => observer.disconnect();
+  }, []);
+  return { space, widest, fit };
+}
+
 function Clock({ now, settings }: { now: number; settings: Settings }) {
   const { time, period } = clockTime(now, settings.timeZone, settings.clockFormat);
+  const { space, widest, fit } = useClockFit();
   return (
     <header className={styles.header}>
-      <div className={styles.clock}>
+      <div ref={space} className={styles.clockSpace} aria-hidden="true">
+        <div ref={widest} className={styles.clock}>
+          <span className={styles.time}>00:00</span>
+          {period && <span className={styles.period}>{period}</span>}
+        </div>
+      </div>
+      <div className={styles.clock} style={{ zoom: fit }}>
         <time className={styles.time}>{time}</time>
         {period && <span className={styles.period}>{period}</span>}
       </div>

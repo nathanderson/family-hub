@@ -23,6 +23,8 @@ const icon = () => document.querySelector('[aria-label="Weather now"] svg')?.get
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   vi.stubGlobal('fetch', fetcher);
+  // jsdom has no layout to observe. The browser tests cover how the clock is sized.
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   sessionStorage.clear();
   state = sampleState();
   online = true;
@@ -39,7 +41,7 @@ afterEach(() => {
 test('shows the time, date, weather, outlook, forecast and credit', async () => {
   await show();
   expect(screen.getByText('10:42')).toBeTruthy();
-  expect(screen.getByText('AM')).toBeTruthy();
+  expect(screen.getByText('AM', { ignore: '[aria-hidden] *' })).toBeTruthy();
   expect(screen.getByText('Friday, December 25')).toBeTruthy();
   expect(screen.getByText('Home')).toBeTruthy();
   expect(screen.getByTestId('temperature').textContent).toBe('48°');

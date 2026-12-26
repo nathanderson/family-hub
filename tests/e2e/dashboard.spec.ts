@@ -8,6 +8,23 @@ const roboto = readFileSync(
   'node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2',
 ).toString('base64');
 
+/**
+ * Enlarges text the way the kiosk does when Android's font size setting is raised: font sizes and
+ * line heights grow, and nothing else does. The frame arrived with this at 130%.
+ */
+async function enlargeText(page: Page, scale: number) {
+  await page.evaluate((scale) => {
+    const root = document.documentElement;
+    for (const name of getComputedStyle(root)) {
+      if (!name.startsWith('--text-')) continue;
+      const font = getComputedStyle(root).getPropertyValue(name);
+      root.style.setProperty(name, font.replace(/([\d.]+)px/g, (_, px) => `${px * scale}px`));
+    }
+  }, scale);
+  // The clock is measured again before the next frame is drawn.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+}
+
 async function open(page: Page, changes?: Partial<HubState>, now = NOW) {
   await page.clock.install({ time: now });
   if (changes) {
@@ -45,16 +62,18 @@ const measure = (page: Page) =>
       range.selectNodeContents(walker.currentNode);
       const parent = walker.currentNode.parentElement!;
       const style = getComputedStyle(parent);
+      if (style.visibility === 'hidden') continue;
+      const zoom = parent.currentCSSZoom ?? 1;
       const text = range.getBoundingClientRect();
       // The range is as tall as the font's tallest glyphs. The line is what the layout uses.
-      const height = parseFloat(style.lineHeight);
+      const height = parseFloat(style.lineHeight) * zoom;
       const top = (text.top + text.bottom - height) / 2;
       // Text cut off with an ellipsis ends where its element does.
       const cut = style.textOverflow === 'ellipsis';
       const right = cut ? Math.min(text.right, parent.getBoundingClientRect().right) : text.right;
       items.push({
         name: walker.currentNode.textContent!,
-        size: parseFloat(style.fontSize),
+        size: parseFloat(style.fontSize) * zoom,
         box: new DOMRect(text.left, top, right - text.left, height),
       });
     }
@@ -134,6 +153,21 @@ for (const height of [1920, 1800]) {
       await expectToFit(page);
     });
 
+    test('fits with text enlarged to 130%', async ({ page }) => {
+      await open(page);
+      await enlargeText(page, 1.3);
+      await expectToFit(page);
+    });
+
+    test('fits the widest text and every notice at 130%', async ({ page }) => {
+      await open(page, widest, WIDEST_NOW);
+      await enlargeText(page, 1.3);
+      await page.route('/api/state', (route) => route.abort());
+      await pass(page, minutes(6));
+      await expect(page.getByText('Not updating since')).toBeVisible();
+      await expectToFit(page);
+    });
+
     test('fits without weather', async ({ page }) => {
       await open(page, { weather: null });
       await expect(page.getByText('Weather unavailable')).toBeVisible();
@@ -161,6 +195,18 @@ test('is legible from a distance', async ({ page }) => {
     page.locator(selector).evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
   expect(await sizeOf('time')).toBeGreaterThanOrEqual(160);
   expect(await sizeOf('[data-testid=temperature]')).toBeGreaterThanOrEqual(56);
+});
+
+test('keeps the clock one size when its hour gains a digit', async ({ page }) => {
+  await open(page, undefined, Date.parse('2026-12-25T14:59:30Z'));
+  await enlargeText(page, 1.3);
+  const height = () => page.locator('time').evaluate((time) => time.getBoundingClientRect().height);
+  await expect(page.locator('time')).toHaveText('9:59');
+  const before = await height();
+  await pass(page, minutes(1));
+  await expect(page.locator('time')).toHaveText('10:00');
+  expect(await height()).toBe(before);
+  await expectToFit(page);
 });
 
 test('shows the configured time zone on a device set to another', async ({ page }) => {
