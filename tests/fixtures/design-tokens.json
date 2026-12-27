@@ -219,6 +219,39 @@
             "usage": "What goes with body-near: end times, calendars, places and forecasts on Our Week."
           }
         ]
+      },
+      {
+        "name": "Phone",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "phone-title",
+            "fontSize": "32px",
+            "lineHeight": "40px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Meals",
+            "usage": "The title of the phone page. Never on the display."
+          },
+          {
+            "name": "phone-body",
+            "fontSize": "18px",
+            "lineHeight": "24px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Pasta bake",
+            "usage": "Names, fields and buttons on the phone page. Never on the display."
+          },
+          {
+            "name": "phone-label",
+            "fontSize": "16px",
+            "lineHeight": "22px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Add a meal",
+            "usage": "Labels, explanations and messages on the phone page, whose smallest text this is."
+          }
+        ]
       }
     ]
   },
@@ -253,6 +286,11 @@
   },
   "radius": {
     "tokens": [
+      {
+        "name": "radius-sm",
+        "value": "12px",
+        "usage": "Fields and buttons on the phone page."
+      },
       {
         "name": "radius-md",
         "value": "24px",

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Calendar, CalendarEvent } from '../shared/api.ts';
-import { addDays, daysFrom, eventsLeft, eventsOn, isCovered, mostUseful, outOfDate } from './schedule.ts';
+import { addDays, daysFrom } from '../shared/days.ts';
+import { eventsLeft, eventsOn, isCovered, mostUseful, outOfDate } from './schedule.ts';
 
 const HOME = 'America/New_York';
 const at = (time: string) => Date.parse(`${time}-05:00`);

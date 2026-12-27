@@ -1,4 +1,5 @@
 import styles from './DayScreen.module.css';
+import { DinnerControl, dinnerOn } from './Dinner.tsx';
 import { columns, EventList, Quiet } from './Events.tsx';
 import { viewWeather } from './freshness.ts';
 import { localDate, shortDate, weekdayOf } from './local-time.ts';
@@ -31,6 +32,10 @@ export function DayScreen({ state, lastUpdate, now, onOpen, date }: ScreenProps 
           <span className={styles.date}>{shortDate(date)}</span>
           {forecast && <DayWeather day={forecast} />}
         </header>
+        <DinnerControl
+          meal={dinnerOn(date, state.dinners)}
+          onClick={() => onOpen({ name: 'dinner', date })}
+        />
         <div className={`${styles.events} ${columns}`} data-testid="events">
           {dayEvents.length > 0 ? (
             <EventList events={dayEvents} calendars={calendars} settings={settings} size="whole" />

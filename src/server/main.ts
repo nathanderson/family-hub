@@ -4,7 +4,9 @@ import { buildApp } from './app.ts';
 import { fetchOccurrences } from './calendar-feed.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { fetchWeather } from './open-meteo.ts';
+import { localName } from './local-name.ts';
 import { RefreshingCache } from './refreshing-cache.ts';
+import { openStore, StoreError, type Store } from './store.ts';
 import { readWebBuild } from './web-build.ts';
 
 const root = join(import.meta.dirname, '../..');
@@ -21,7 +23,20 @@ function readConfig(): Config {
   }
 }
 
+function readStore(): Store {
+  // Trying things out in development must not change what the family has planned.
+  const path = join(root, 'data', dev ? 'dev.db' : 'hub.db');
+  try {
+    return openStore(path);
+  } catch (error) {
+    if (!(error instanceof StoreError)) throw error;
+    console.error(error.message);
+    process.exit(1);
+  }
+}
+
 const config = readConfig();
+const store = readStore();
 const weather = new RefreshingCache(
   () => fetchWeather(config),
   (error) => app.log.warn(`Weather could not be retrieved: ${error}`),
@@ -47,6 +62,8 @@ const app = buildApp({
   settings: config,
   weather,
   calendars,
+  store,
+  manageUrl: dev ? 'http://localhost:5173/manage' : `http://${localName()}:${config.port}/manage`,
   ...(dev ? {} : { web: readWebBuild(join(root, 'dist')) }),
   logger: true,
 });
@@ -54,7 +71,10 @@ const app = buildApp({
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     for (const cache of caches) cache.stop();
-    void app.close().then(() => process.exit(0));
+    void app.close().then(() => {
+      store.close();
+      process.exit(0);
+    });
   });
 }
 

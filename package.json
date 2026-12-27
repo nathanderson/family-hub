@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "concurrently --kill-others --names hub,web \"node --watch src/server/main.ts --dev\" \"vite\"",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.manage.config.ts",
     "start": "node src/server/main.ts",
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.web.json",
     "test": "vitest run",

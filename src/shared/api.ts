@@ -68,12 +68,42 @@ export interface CalendarEvent {
   end: string;
 }
 
+export interface Meal {
+  id: number;
+  name: string;
+}
+
+/** The meal planned for a day. It may no longer be one of the meals to choose from. */
+export interface Dinner {
+  /** Calendar date in the household's time zone, as YYYY-MM-DD. */
+  date: string;
+  meal: Meal;
+}
+
 export interface HubState {
   version: string;
   settings: Settings;
   weather: Weather | null;
   calendars: Calendar[];
   events: CalendarEvent[];
+  /** The meals to choose from, in alphabetical order. */
+  meals: Meal[];
+  /** Those planned for the same days that events cover. */
+  dinners: Dinner[];
+  /** Where phones on the home network can manage the meals. */
+  manageUrl: string;
+}
+
+/** What the phone page manages. */
+export interface ManageState {
+  meals: Meal[];
+}
+
+/** Why the hub did not do as asked, in words for the person who asked. */
+export interface Refusal {
+  message: string;
+  /** The entry to correct, if that is the reason. */
+  field?: 'name';
 }
 
 export interface Health {

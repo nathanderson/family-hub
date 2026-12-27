@@ -6,18 +6,22 @@ export interface WebBuild {
   directory: string;
   version: string;
   indexHtml: string;
+  manageHtml: string;
+}
+
+function read(path: string): string {
+  if (existsSync(path)) return readFileSync(path, 'utf8');
+  throw new Error(`The display has not been built: ${path} is missing. Run "npm run build".`);
 }
 
 /**
  * The version is a hash of index.html, which names every other file by its content hash. It
- * therefore changes when the web build does, and not when the hub merely restarts.
+ * therefore changes when the display does, and not when the hub merely restarts. The phone page is
+ * built apart, in a folder of its own, so a change to it alone does not reload the display.
  */
 export function readWebBuild(directory: string): WebBuild {
-  const path = join(directory, 'index.html');
-  if (!existsSync(path)) {
-    throw new Error(`The display has not been built: ${path} is missing. Run "npm run build".`);
-  }
-  const html = readFileSync(path, 'utf8');
+  const html = read(join(directory, 'index.html'));
+  const manageHtml = read(join(directory, 'manage/manage.html'));
   const version = createHash('sha256').update(html).digest('hex').slice(0, 12);
-  return { directory, version, indexHtml: html.replace('__HUB_VERSION__', version) };
+  return { directory, version, indexHtml: html.replace('__HUB_VERSION__', version), manageHtml };
 }

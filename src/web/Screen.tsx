@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { HubState, Settings } from '../shared/api.ts';
 import { isNotUpdating } from './freshness.ts';
 import { timeText } from './local-time.ts';
 import styles from './Screen.module.css';
 
-/** `day` belongs to the week, and `about` to nothing, so neither has a destination of its own. */
+/** `day` and `dinner` belong to the week, and `about` to nothing, so neither has a destination of its own. */
 export type View =
   | { name: 'home' }
   | { name: 'week' }
   | { name: 'day'; date: string }
+  | { name: 'dinner'; date: string }
   | { name: 'about' };
 type Destination = 'home' | 'week';
 
@@ -52,6 +53,9 @@ function Icon({ name, className }: { name: keyof typeof icons; className: string
   );
 }
 
+/** Says for a short while that a change was not saved, on whichever screen is open. */
+export const NotSaved = createContext<string | null>(null);
+
 export interface NoticeText {
   icon: 'calendar' | 'disconnected';
   text: string;
@@ -81,7 +85,9 @@ interface Props {
 }
 
 /** The frame around every screen: its content, then a notice and the way to About, then navigation. */
-export function Screen({ name, onOpen, notice, children }: Props) {
+export function Screen({ name, onOpen, notice: usual, children }: Props) {
+  const notSaved = useContext(NotSaved);
+  const notice: typeof usual = notSaved ? { icon: 'disconnected', text: notSaved } : usual;
   return (
     <div className={styles.screen}>
       <main className={styles.content}>{children}</main>

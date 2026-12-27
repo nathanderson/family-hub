@@ -88,11 +88,40 @@ chmod 600 config.json
 npm run preview -- 2026-08-30
 ```
 
-Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. The forecast is today's, because past ones aren't available.
+Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. Its meals start empty and are gone when it stops, so you can try things without changing your own. The forecast is today's, because past ones aren't available.
 
 **How quickly changes appear.** The hub checks every 10 minutes, but each service decides when to update its feed. Google's can take longer than its own app.
 
-## 4. Start it automatically
+## 4. Plan dinners
+
+**List your meals on a phone.** On the home Wi-Fi, open `http://ADDRESS:8080/manage`, using the Mac's address. The Mac's local name works too, and doesn't change if the address does. This shows it:
+
+```sh
+echo "http://$(scutil --get LocalHostName).local:8080/manage"
+```
+
+Add the page to your phone's home screen to find it again. Anyone on your home network can open it and change the list, without a password.
+
+**Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. When a meal is removed from the list, days that already have it keep it.
+
+**Back it up.** The meals and dinners are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
+
+```sh
+sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
+```
+
+Time Machine covers the file too, if it covers this folder. To go back to a copy, stop the hub, put the copy in place and start the hub again. These are the commands once it starts automatically, as set up in the next section:
+
+```sh
+sudo launchctl bootout system/com.familyhub.hub
+rm -f data/hub.db data/hub.db-wal data/hub.db-shm
+cp ~/family-hub-DATE.db data/hub.db
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.familyhub.hub.plist
+```
+
+If the hub cannot read the file, it stops, says so in its log and leaves the file alone.
+
+## 5. Start it automatically
 
 ```sh
 npm run service
@@ -113,7 +142,7 @@ tail -20 ~/Library/Logs/family-hub.log
 
 A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
 
-## 5. Set up the frame
+## 6. Set up the frame
 
 In the kiosk app, set:
 
@@ -140,6 +169,7 @@ Names vary between apps. If the app can limit which addresses open, allow only t
 ## Updating
 
 ```sh
+sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
 git pull
 npm ci
 npm run build
@@ -161,4 +191,4 @@ npm run build
 sudo launchctl kickstart -k system/com.familyhub.hub
 ```
 
-`git switch main` returns to the latest version. Nothing is stored that could be lost, and `config.json` is left alone.
+`git switch main` returns to the latest version. `config.json`, the meals and the dinners are left alone. If the log says that the stored data is from a newer version, go back to the copy you made before updating, as in section 4.

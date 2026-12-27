@@ -68,19 +68,19 @@ On Our Week, dinner follows the day's events, with the word "Dinner" where event
 
 *Alternatives:* under the forecast in the left column, dinner would cost no height, but it has room for only about ten letters. As an all-day event at the top, it would look like one.
 
-An estimate for the family's fullest real week so far, August 30, is that more days would drop to one line per event, with none hidden. A task checks this.
+A prototype of the designs, with seven dinners added to the family's real week of August 30, hid no events at either height or text size. At 1080 x 1920 and 130% text, four days dropped to one line per event instead of two.
 
 On an opened day, dinner is a full-width control between the heading and the events. It stays put when the events scroll.
 
 ### Choosing is a view of its own
 
-Touching the dinner opens the meals for that date, in two columns of large touch targets, with the current one marked. "No dinner planned" and the way back stay in place above the list. A touch saves and returns to the day. About 30 meals fit before the list scrolls. As a view with a date, it returns to the week if its day passes, and to Home when nobody is using it, like an opened day.
+Touching the dinner opens the meals for that date, in two columns of large touch targets, with the current one marked. "No dinner planned" and the way back stay in place above the list. A touch saves and returns to the day. About 26 meals fit before the list scrolls. As a view with a date, it returns to the week if its day passes, and to Home when nobody is using it, like an opened day.
 
 *Alternative:* a panel over the day would keep it in sight, but would leave less room for the meals and need its own way to close.
 
-### The phone page is a second build entry
+### The phone page is a build of its own
 
-Vite builds `manage.html` beside `index.html`, sharing types, tokens and validation. The hub serves it at `/manage`. The frame's bundle does not grow, and a change to the phone page alone does not reload the frame.
+`vite.manage.config.ts` builds `manage.html` into `dist/manage`, sharing types, tokens and validation as source. One build with two entries would also put their common code in shared files, and then a change to the phone page could rename a file that the display names. The hub serves it at `/manage`. The frame's bundle does not grow, and a change to the phone page alone does not reload the frame.
 
 It uses plain React and native form controls. Colors come from the same tokens, but its sizes suit a phone: 16 px text and larger, so iOS does not zoom in on fields, and controls at least 44 px high. It starts with only Meals, and has no navigation until chores add a second section.
 

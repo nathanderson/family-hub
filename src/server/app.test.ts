@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import type { Weather } from '../shared/api.ts';
-import { buildApp } from './app.ts';
+import { buildApp, type AppOptions } from './app.ts';
 import { fetchOccurrences } from './calendar-feed.ts';
 import type { Config } from './config.ts';
 import { RefreshingCache } from './refreshing-cache.ts';
+import { openStore } from './store.ts';
 import { readWebBuild } from './web-build.ts';
 
 const config: Config = {
@@ -25,7 +26,18 @@ const weather: Weather = {
   days: [],
 };
 
-function webBuild(asset = 'index-abc.js') {
+const manageUrl = 'http://family-hub.local:8080/manage';
+const build = (options: Partial<AppOptions>) =>
+  buildApp({
+    settings: config,
+    weather: { latest: null },
+    calendars: [],
+    store: openStore(':memory:'),
+    manageUrl,
+    ...options,
+  });
+
+function webBuild(asset = 'index-abc.js', manageAsset = 'manage-abc.js') {
   const directory = mkdtempSync(join(tmpdir(), 'hub-web-'));
   mkdirSync(join(directory, 'assets'));
   writeFileSync(join(directory, 'assets', asset), 'console.log(1)');
@@ -33,11 +45,17 @@ function webBuild(asset = 'index-abc.js') {
     join(directory, 'index.html'),
     `<meta name="hub-version" content="__HUB_VERSION__"><script src="/assets/${asset}"></script>`,
   );
+  mkdirSync(join(directory, 'manage/assets'), { recursive: true });
+  writeFileSync(join(directory, 'manage/assets', manageAsset), 'console.log(2)');
+  writeFileSync(
+    join(directory, 'manage/manage.html'),
+    `<script src="/manage/assets/${manageAsset}"></script>`,
+  );
   return readWebBuild(directory);
 }
 
 test('sends settings and weather, and never the coordinates', async () => {
-  const app = buildApp({ settings: config, weather: { latest: weather }, calendars: [] });
+  const app = build({ weather: { latest: weather } });
   const state = await app.inject('/api/state');
   expect(state.json()).toEqual({
     version: 'development',
@@ -50,6 +68,9 @@ test('sends settings and weather, and never the coordinates', async () => {
     weather,
     calendars: [],
     events: [],
+    meals: [],
+    dinners: [],
+    manageUrl,
   });
   expect(state.headers['cache-control']).toBe('no-store');
   const health = await app.inject('/api/health');
@@ -60,7 +81,7 @@ test('sends settings and weather, and never the coordinates', async () => {
 
 test('reports health with and without weather', async () => {
   const source: { latest: Weather | null } = { latest: null };
-  const app = buildApp({ settings: config, weather: source, calendars: [] });
+  const app = build({ weather: source });
   expect((await app.inject('/api/state')).json().weather).toBeNull();
   expect((await app.inject('/api/health')).json()).toEqual({
     status: 'ok',
@@ -74,7 +95,7 @@ test('reports health with and without weather', async () => {
 
 test('serves the display with the right caching and its own version', async () => {
   const web = webBuild();
-  const app = buildApp({ settings: config, weather: { latest: null }, calendars: [], web });
+  const app = build({ web });
   const page = await app.inject('/');
   expect(page.headers['content-type']).toContain('text/html');
   expect(page.headers['cache-control']).toBe('no-cache');
@@ -88,9 +109,19 @@ test('serves the display with the right caching and its own version', async () =
   expect((await app.inject('/assets/../index.html')).statusCode).toBe(404);
 });
 
-test('changes version only when the build changes', () => {
+test('serves the phone page beside the display', async () => {
+  const app = build({ web: webBuild() });
+  const page = await app.inject('/manage');
+  expect(page.headers['content-type']).toContain('text/html');
+  expect(page.headers['cache-control']).toBe('no-cache');
+  expect(page.body).toContain('/manage/assets/manage-abc.js');
+  expect((await app.inject('/manage/assets/manage-abc.js')).statusCode).toBe(200);
+});
+
+test('changes version only when the display changes', () => {
   expect(webBuild().version).toBe(webBuild().version);
   expect(webBuild('index-def.js').version).not.toBe(webBuild().version);
+  expect(webBuild('index-abc.js', 'manage-def.js').version).toBe(webBuild().version);
 });
 
 test('says how to fix a missing build', () => {
@@ -132,7 +163,7 @@ test('sends working, failing and never-retrieved calendars, and never their addr
   await start();
   for (const { feed } of calendars) feed.stop();
 
-  const app = buildApp({ settings: config, weather: { latest: null }, calendars });
+  const app = build({ calendars });
   const response = await app.inject('/api/state');
   const state = response.json();
   expect(state.calendars).toEqual([

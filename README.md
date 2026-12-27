@@ -1,8 +1,8 @@
 # Family Hub
 
-A wall display for the family, showing the time and the weather. A calendar and chores are planned.
+A wall display for the family, showing the time, the weather, the family's calendars and what's for dinner. Chores are planned.
 
-One Node.js process runs on a computer at home. It retrieves the weather and serves a web page to a touchscreen picture frame, which shows it through a kiosk app.
+One Node.js process runs on a computer at home. It retrieves the weather and the calendars, and serves a web page to a touchscreen picture frame, which shows it through a kiosk app. The list of meals is kept on a second page, `/manage`, for phones at home.
 
 To put it on a Mac and a frame, follow [docs/setup.md](docs/setup.md).
 
@@ -34,12 +34,12 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. To see it as the frame does, add a device to Chrome's developer tools with a size of 1080 x 1920 and a pixel ratio of 1.
+Open <http://localhost:5173>, or <http://localhost:5173/manage> for the phone page. To see it as the frame does, add a device to Chrome's developer tools with a size of 1080 x 1920 and a pixel ratio of 1.
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs the hub on port 8787 and the display on port 5173, both reloading on changes |
-| `npm run build` | Builds the display into `dist` |
+| `npm run build` | Builds the display and the phone page into `dist` |
 | `npm start` | Runs the hub with the built display |
 | `npm run typecheck` | Checks types |
 | `npm test` | Runs the unit and component tests |
@@ -48,7 +48,9 @@ Open <http://localhost:5173>. To see it as the frame does, add a device to Chrom
 
 The browser tests need a browser once: `npx playwright install chromium`.
 
-The code is in `src/server` (the hub), `src/web` (the display) and `src/shared` (the types of the data between them). Two addresses help when something is wrong: `/api/state` is what displays receive, and `/api/health` shows the version and when the weather was last retrieved.
+The code is in `src/server` (the hub), `src/web` (the display and the phone page) and `src/shared` (what they have in common). Two addresses help when something is wrong: `/api/state` is what displays receive, and `/api/health` shows the version and when the weather was last retrieved.
+
+The hub keeps meals and dinners in `data/hub.db`, with SQLite. Git ignores that folder, and development uses `data/dev.db` instead. To change what is stored, add an upgrade at the end of the list in `src/server/store.ts`.
 
 Colors, text sizes and spacing in `src/web/tokens.css` come from the Family Hub design system. A test compares them with a copy in `tests/fixtures/design-tokens.json`.
 

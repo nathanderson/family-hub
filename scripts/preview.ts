@@ -15,6 +15,7 @@ import { fetchOccurrences } from '../src/server/calendar-feed.ts';
 import { ConfigError, loadConfig, type Config } from '../src/server/config.ts';
 import { fetchWeather } from '../src/server/open-meteo.ts';
 import { RefreshingCache } from '../src/server/refreshing-cache.ts';
+import { openStore } from '../src/server/store.ts';
 import { readWebBuild } from '../src/server/web-build.ts';
 import { instantOf } from '../src/server/zoned-time.ts';
 
@@ -42,7 +43,13 @@ const config = readConfig();
 
 // Built apart from dist/, which the usual hub may be serving.
 const outDir = join(root, 'build/preview');
-await build({ configFile: join(root, 'vite.config.ts'), logLevel: 'warn', build: { outDir } });
+for (const [file, folder] of [['vite.config.ts', ''], ['vite.manage.config.ts', 'manage']] as const) {
+  await build({
+    configFile: join(root, file),
+    logLevel: 'warn',
+    build: { outDir: join(outDir, folder) },
+  });
+}
 const web = readWebBuild(outDir);
 
 const start = instantOf(Date.parse(`${date}T08:00Z`), config.timeZone);
@@ -83,6 +90,9 @@ const app = buildApp({
   settings: config,
   weather,
   calendars,
+  // Empty, and gone when the preview stops, so that nothing done here changes the real plan.
+  store: openStore(':memory:'),
+  manageUrl: `http://localhost:${PORT}/manage`,
   web: { ...web, indexHtml: web.indexHtml.replace('<head>', `<head><script>${moveClock}</script>`) },
 });
 await app.listen({ port: PORT, host: '127.0.0.1' });

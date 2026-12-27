@@ -7,3 +7,6 @@ playwright-report/
 
 # Household settings, including the home's coordinates
 /config.json
+
+# What the family has entered
+/data/

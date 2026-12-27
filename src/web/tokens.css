@@ -24,6 +24,7 @@
   --space-4: 48px;
   --space-5: 64px;
 
+  --radius-sm: 12px;
   --radius-md: 24px;
   --radius-lg: 40px;
   --radius-full: 999px;
@@ -49,5 +50,8 @@
   --text-temperature-compact: 500 112px/112px var(--font-sans);
   --text-body-near: 500 28px/36px var(--font-sans);
   --text-label-near: 500 24px/32px var(--font-sans);
+  --text-phone-title: 500 32px/40px var(--font-sans);
+  --text-phone-body: 500 18px/24px var(--font-sans);
+  --text-phone-label: 500 16px/22px var(--font-sans);
   --tracking-tight: -0.03em;
 }

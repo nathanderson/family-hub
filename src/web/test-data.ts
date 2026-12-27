@@ -24,6 +24,9 @@ export function sampleState(changes: Partial<HubState> = {}): HubState {
     weather: sampleWeather(),
     calendars: sampleCalendars(),
     events: sampleEvents(),
+    meals: [],
+    dinners: [],
+    manageUrl: 'http://family-hub.local:5173/manage',
     ...changes,
   };
 }

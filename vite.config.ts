@@ -14,6 +14,7 @@ export default defineConfig({
     license: { fileName: 'assets/licenses.md' },
   },
   server: {
-    proxy: { '/api': `http://127.0.0.1:${DEV_PORT}` },
+    // The hub compares the address a page was opened at with the one it sends changes to.
+    proxy: { '/api': { target: `http://127.0.0.1:${DEV_PORT}`, changeOrigin: false } },
   },
 });
