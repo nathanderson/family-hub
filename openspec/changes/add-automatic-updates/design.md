@@ -41,12 +41,12 @@ A ruleset on `main` requires a pull request and both jobs. Direct pushes would o
 
 launchd runs `scripts/update.ts` every 60 seconds. It never runs two at once. Each run:
 
-1. Stops if the folder is not on `main`, or tracked files are changed.
+1. Stops if the hub's service is not loaded, for example while the owner restores a backup, the folder is not on `main`, or tracked files are changed.
 2. Runs `git ls-remote` for `main`. This has no hourly limit. It stops if that commit is installed or has already failed.
-3. Asks GitHub's API for the runs of `checks.yml` for exactly that commit, on `main`, from a push. It goes on only if the latest one succeeded.
-4. Fetches, and stops unless the commit is a descendant of the installed one.
+3. Fetches, and stops unless the commit is a descendant of the installed one.
+4. Asks GitHub's API for the latest runs of `checks.yml` on `main`, from a push, and takes the newest commit whose latest run succeeded. That is not always the newest commit. One that fails its checks must not hold back a good one before it.
 
-GitHub allows 60 API requests an hour without credentials. Step 3 happens only while a new commit is waiting, and no more than every 2 minutes, so it stays at half of that.
+GitHub allows 60 API requests an hour without credentials. Step 4 happens only while a new commit is waiting, and no more than every 2 minutes, so it stays at half of that.
 
 A small file in `build/` remembers the failed commit, the last question to the API and the last message, so that the log records changes and not every minute.
 
@@ -69,13 +69,13 @@ A version can fail because of the mini and not its code. `add-family-members`, f
 1. Copy `data/hub.db` to `data/backups` with SQLite's own backup, keeping the last five.
 2. Move `node_modules` and `dist` to `build/previous`, move the new ones in, and fast-forward `main`.
 3. Send the hub SIGTERM. It closes its database and exits, and `KeepAlive` starts the new version.
-4. Ask `/api/health` for up to 60 seconds until it reports the new commit.
+4. Ask `/api/health` for up to 45 seconds until it reports the new commit. A version that has stopped three times is given up sooner. This leaves time to be back within a minute.
 
 The updater runs as the same account as the hub, so it can stop it without `sudo`. It gets the process ID from `launchctl print`, which anyone may read, and checks the label, so it cannot stop another program.
 
-If step 4 fails, the previous files and commit are put back and the hub is restarted. When the data's `user_version` is now higher than the copy's, the copy is put back too. The older hub cannot open the newer file, so nothing has it open. Anything entered in that minute is lost, and the replaced file is kept beside the backups.
+If step 4 fails, the previous files and commit are put back and the hub is restarted. When the data's `user_version` is now higher than the copy's, the copy is written over it with SQLite's own backup. The older hub keeps trying to start meanwhile, so the file must never be missing or half replaced. Anything entered in that minute is lost, and the replaced file is kept beside the backups.
 
-An update that is interrupted, for example by a power cut, leaves a marker. The next run finishes going back before it does anything else.
+An update that is interrupted, for example by a power cut, leaves a marker. The next run finishes going back before it does anything else. If the hub is already running the new commit, only the marker was left, and the version stays.
 
 *Alternative:* a folder for each version with a link to the current one makes the change-over a single step, but moves the configuration, the data and the paths in the installed service.
 

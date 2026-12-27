@@ -37,6 +37,8 @@ export interface AppOptions {
   store: Store;
   /** Where other devices find the phone page. */
   manageUrl: string;
+  /** What the hub is running, if it is in a Git repository. */
+  commit?: string | null;
   /** Left out in development, where Vite serves the display. */
   web?: WebBuild;
   logger?: FastifyServerOptions['logger'];
@@ -54,6 +56,7 @@ export function buildApp({
   calendars,
   store,
   manageUrl,
+  commit = null,
   web,
   logger = false,
 }: AppOptions): FastifyInstance {
@@ -149,6 +152,7 @@ export function buildApp({
     (): Health => ({
       status: 'ok',
       version,
+      commit,
       weather: { lastRetrievedAt: weather.latest?.fetchedAt ?? null },
       calendars: calendars.map(({ name, feed }) => ({
         name,

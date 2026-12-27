@@ -109,6 +109,8 @@ export interface Refusal {
 export interface Health {
   status: 'ok';
   version: string;
+  /** The commit the hub was started from, or null if it is not in a Git repository. */
+  commit: string | null;
   weather: { lastRetrievedAt: string | null };
   calendars: { name: string; lastRetrievedAt: string | null }[];
 }
