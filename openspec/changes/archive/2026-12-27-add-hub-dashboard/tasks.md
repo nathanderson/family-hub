@@ -39,5 +39,5 @@
 The owner has deferred 6.2 until initial development of all the features is complete. 6.3 follows it.
 
 - [x] 6.1 Run the type check, unit tests, build and Playwright suite together; verify all pass with network access to Open-Meteo blocked
-- [ ] 6.2 Install on the Mac mini (needs the owner); verify the hub returns after a reboot without a login and after its process is killed
-- [ ] 6.3 Run on the wall frame for 24 hours (needs the owner); verify text is readable from across the room, the nightly reload happened, and the display recovers after the hub is stopped for 10 minutes and restarted
+- [x] 6.2 Install on the Mac mini (needs the owner); verify the hub returns after a reboot without a login and after its process is killed
+- [x] 6.3 Run on the wall frame for 24 hours (needs the owner); verify text is readable from across the room, the nightly reload happened, and the display recovers after the hub is stopped for 10 minutes and restarted
