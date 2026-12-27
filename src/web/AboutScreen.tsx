@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import styles from './AboutScreen.module.css';
+import greeting from './eddy-hi.m4a';
 import { CODE_ADDRESS, CODE_QR } from './project-address.ts';
 import { connectionNotice, Screen, type ScreenProps } from './Screen.tsx';
 
@@ -30,6 +31,11 @@ function Character({ large = false }: { large?: boolean }) {
  */
 export function AboutScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
   const [isPictureOpen, setPictureOpen] = useState(false);
+  const openPicture = () => {
+    setPictureOpen(true);
+    // The picture is worth showing without its sound, so a failure to play is ignored.
+    new Audio(greeting).play().catch(() => {});
+  };
   return (
     <Screen name="about" onOpen={onOpen} notice={connectionNotice(lastUpdate, now, state.settings)}>
       <div className={styles.about}>
@@ -70,7 +76,7 @@ export function AboutScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
           type="button"
           className={styles.character}
           aria-label="Open the picture"
-          onClick={() => setPictureOpen(true)}
+          onClick={openPicture}
         >
           <Character />
         </button>

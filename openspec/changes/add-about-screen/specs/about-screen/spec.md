@@ -76,12 +76,17 @@ The About screen SHALL render all text at 24 CSS pixels or larger and fit withou
 - **THEN** everything on it is fully visible without overlap or scrolling
 
 ### Requirement: Hidden picture
-The About screen SHALL include a small character with no visible explanation. Touching it SHALL fill the whole display with the picture on a white background, sharp, whole and undistorted.
+The About screen SHALL include a small character with no visible explanation. Touching it SHALL fill the whole display with the picture on a white background, sharp, whole and undistorted, and play a short greeting once.
 
 #### Scenario: Found
 - **WHEN** someone touches the character
 - **THEN** white covers the whole display, including the navigation bar
 - **AND** the character is scaled up to nearly the display's full width
+- **AND** the greeting plays once, at the frame's own volume
+
+#### Scenario: Sound unavailable
+- **WHEN** the greeting cannot be played
+- **THEN** the picture opens as usual, with no error
 
 #### Scenario: Closed
 - **WHEN** the picture is open and someone touches anywhere

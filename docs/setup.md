@@ -119,10 +119,21 @@ In the kiosk app, set:
 
 - **Start address** to `http://ADDRESS:8080`, using the Mac's address and not a name ending in `.local`, which can be unreliable on Android.
 - **Orientation** to portrait, and full screen with the status and navigation bars hidden.
+- **Media volume,** in Android's own settings, to the maximum. The page cannot change it, and at 0 the hub's only sound is silent.
 - **Keep the screen on.** The page cannot do this itself without HTTPS.
 - **Reload on error,** so the frame keeps trying if it starts before the Mac after a power cut. Once the page has loaded, it recovers by itself.
 - **Start on boot.**
 - **DOM storage** on, if there is a setting for it. Without it, new versions appear at the next nightly reload instead of within two minutes.
+
+In Home HQ, these are set from a computer connected to the frame by USB, with Android's `adb` tool:
+
+```sh
+adb shell am start -n com.wesbos.homehq/.MainActivity --es url http://ADDRESS:8080/
+adb shell am start -n com.wesbos.homehq/.MainActivity --ez home true
+adb shell cmd package set-home-activity com.wesbos.homehq/.Home
+```
+
+The last two make it start on boot. If the third fails, repeat it after a few seconds. Then wait 30 seconds before you restart the frame, because Android saves the choice late. Don't rely on `adb reverse` to reach the hub: it needs the cable, and a restart clears it.
 
 Names vary between apps. If the app can limit which addresses open, allow only the hub's.
 

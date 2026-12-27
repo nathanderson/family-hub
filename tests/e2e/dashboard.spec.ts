@@ -375,7 +375,11 @@ for (const height of [1920, 1800]) {
       test('fills the display with the hidden picture, whole', async ({ page }) => {
         await open(page);
         await openAbout(page);
+        // Playwright's browser cannot decode this kind of sound, so this checks only that it arrives.
+        const sound = page.waitForResponse(/eddy-hi.*\.m4a$/);
         await page.getByRole('button', { name: 'Open the picture' }).tap();
+        expect((await sound).ok()).toBe(true);
+        expect((await sound).headers()['content-type']).toContain('audio/');
         const picture = page.getByTestId('picture');
         expect(await picture.boundingBox()).toEqual({ x: 0, y: 0, width: 1080, height });
         await expect(picture).toHaveCSS('background-color', 'rgb(255, 255, 255)');

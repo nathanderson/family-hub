@@ -76,6 +76,12 @@ One component draws it at both sizes. The small one is drawn in `--ink-muted` wi
 
 The open picture is a single button that covers the whole display, including the navigation bar, in white from edge to edge, with the picture centered and scaled to the full width. The portrait display is taller than the picture, so white fills the rest; stretching would distort it. Touching anywhere closes it. Whether it is open is state inside the About screen, so the idle return closes it as well.
 
+### The greeting is a file from the owner
+
+`src/web/eddy-hi.m4a` is a 1.3-second clip supplied by the owner, 21 KB of AAC, which Android's WebView can decode. Vite gives it a hashed name in `assets`, so the hub serves it like everything else and it is fetched only when first needed. The touch that opens the picture also allows the sound, whatever the kiosk's autoplay setting.
+
+A page cannot change Android's volume. The frame arrived with media volume at 0; the owner chose the maximum, 15, on 2026-12-26. If a sound cannot play, the picture still opens.
+
 ## Risks / Trade-offs
 
 - [The credit's place does not follow Open-Meteo's wording, and others who run this public code inherit that] → Accepted by the owner. The decision is recorded here and is small to reverse.

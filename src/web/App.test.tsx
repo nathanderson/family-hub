@@ -10,6 +10,7 @@ import { busyEvents, minutes, NOW, sampleCalendars, sampleState, sampleWeather }
 let state: HubState;
 let online: boolean;
 const reload = vi.fn();
+const play = vi.fn(async (_src: string) => {});
 const fetcher = vi.fn(async () => {
   if (!online) throw new TypeError('Failed to fetch');
   return Response.json(state);
@@ -25,6 +26,9 @@ const icon = () => document.querySelector('[aria-label="Weather now"] svg')?.get
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW });
   vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('Audio', function Audio(src: string) {
+    return { play: () => play(src) };
+  });
   // jsdom has no layout to observe. The browser tests cover how the clock is sized.
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   sessionStorage.clear();
@@ -38,6 +42,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   reload.mockReset();
   fetcher.mockClear();
+  play.mockReset().mockResolvedValue();
 });
 
 const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -425,9 +430,12 @@ test('opens the hidden picture, and closes it with a touch', async () => {
   await show();
   open('About Family Hub');
   expect(screen.queryByTestId('picture')).toBeNull();
+  expect(play).not.toHaveBeenCalled();
   open('Open the picture');
   expect(screen.getByTestId('picture')).toBeTruthy();
+  expect(play).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('eddy-hi'));
   open('Close the picture');
+  expect(play).toHaveBeenCalledTimes(1);
   expect(screen.queryByTestId('picture')).toBeNull();
   expect(screen.getByRole('heading', { name: 'About Family Hub' })).toBeTruthy();
 });
@@ -441,4 +449,13 @@ test.each([false, true])('returns home from About after 2 minutes, picture open:
   expect(current()).toBe('Home');
   open('About Family Hub');
   expect(screen.queryByTestId('picture')).toBeNull();
+});
+
+test('shows the hidden picture even if its sound cannot play', async () => {
+  play.mockRejectedValue(new DOMException('No sound', 'NotSupportedError'));
+  await show();
+  open('About Family Hub');
+  open('Open the picture');
+  await pass(0);
+  expect(screen.getByTestId('picture')).toBeTruthy();
 });
