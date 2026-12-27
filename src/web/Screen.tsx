@@ -1,0 +1,127 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import type { HubState, Settings } from '../shared/api.ts';
+import { isNotUpdating } from './freshness.ts';
+import { timeText } from './local-time.ts';
+import styles from './Screen.module.css';
+
+/** `day` and `dinner` belong to the week, and `about` to nothing, so neither has a destination of its own. */
+export type View =
+  | { name: 'home' }
+  | { name: 'week' }
+  | { name: 'day'; date: string }
+  | { name: 'dinner'; date: string }
+  | { name: 'about' };
+type Destination = 'home' | 'week';
+
+/** What every screen is given. */
+export interface ScreenProps {
+  state: HubState;
+  /** When the hub last answered. */
+  lastUpdate: number;
+  now: number;
+  onOpen: (view: View) => void;
+}
+
+const calendarIcon = (
+  <>
+    <rect x="6" y="9" width="28" height="25" rx="5" />
+    <path d="M6 17H34M14 5V12M26 5V12" />
+  </>
+);
+const icons = {
+  home: <path d="M6 19L20 7L34 19M10 17V33H30V17" />,
+  calendar: calendarIcon,
+  info: (
+    <>
+      <circle cx="20" cy="20" r="15" />
+      <path d="M20 19V27M20 13V13.01" />
+    </>
+  ),
+  disconnected: (
+    <>
+      <path d="M5 16A22 22 0 0 1 35 16M11 23A13 13 0 0 1 29 23M7 35L33 7" />
+      <circle cx="20" cy="31" r="1.5" />
+    </>
+  ),
+};
+
+function Icon({ name, className }: { name: keyof typeof icons; className: string | undefined }) {
+  return (
+    <svg viewBox="0 0 40 40" aria-hidden="true" className={className}>
+      {icons[name]}
+    </svg>
+  );
+}
+
+/** Says for a short while that a change was not saved, on whichever screen is open. */
+export const NotSaved = createContext<string | null>(null);
+
+export interface NoticeText {
+  icon: 'calendar' | 'disconnected';
+  text: string;
+}
+
+/** Says so when the hub has not answered for a while. */
+export function connectionNotice(
+  lastUpdate: number,
+  now: number,
+  { timeZone, clockFormat }: Settings,
+): NoticeText | null {
+  if (!isNotUpdating(lastUpdate, now)) return null;
+  const since = timeText(lastUpdate, timeZone, clockFormat);
+  return { icon: 'disconnected', text: `Not updating since ${since}` };
+}
+
+const DESTINATIONS: { name: Destination; icon: 'home' | 'calendar'; label: string }[] = [
+  { name: 'home', icon: 'home', label: 'Home' },
+  { name: 'week', icon: 'calendar', label: 'Our Week' },
+];
+
+interface Props {
+  name: Destination | 'about';
+  onOpen: (view: View) => void;
+  notice?: NoticeText | null | undefined;
+  children: ReactNode;
+}
+
+/** The frame around every screen: its content, then a notice and the way to About, then navigation. */
+export function Screen({ name, onOpen, notice: usual, children }: Props) {
+  const notSaved = useContext(NotSaved);
+  const notice: typeof usual = notSaved ? { icon: 'disconnected', text: notSaved } : usual;
+  return (
+    <div className={styles.screen}>
+      <main className={styles.content}>{children}</main>
+      <footer className={styles.footer}>
+        {notice && (
+          <div className={styles.notice} role="status">
+            <Icon name={notice.icon} className={styles.noticeIcon} />
+            {notice.text}
+          </div>
+        )}
+        {name !== 'about' && (
+          <button
+            type="button"
+            className={styles.info}
+            aria-label="About Family Hub"
+            onClick={() => onOpen({ name: 'about' })}
+          >
+            <Icon name="info" className={styles.infoIcon} />
+          </button>
+        )}
+      </footer>
+      <nav className={styles.navigation} aria-label="Screens">
+        {DESTINATIONS.map((destination) => (
+          <button
+            key={destination.name}
+            type="button"
+            aria-current={destination.name === name ? 'page' : undefined}
+            onClick={() => onOpen({ name: destination.name })}
+          >
+            <Icon name={destination.icon} className={styles.navigationIcon} />
+            {destination.label}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}

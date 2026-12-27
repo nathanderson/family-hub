@@ -1,0 +1,194 @@
+# Setting up the hub and the frame
+
+## 1. Prepare the Mac
+
+**Keep it running.** These stop the Mac from sleeping and start it again after a power cut:
+
+```sh
+sudo pmset -a sleep 0
+sudo pmset -a autorestart 1
+```
+
+The display attached to the Mac, if any, can still sleep.
+
+**Decide about FileVault.** Check it with `fdesetup status`. When FileVault is on, a Mac that restarts waits for someone to enter a password before anything runs, the hub included. Choose one:
+
+- Leave it on, and enter the password after each power cut or restart. Your files stay protected if the Mac is stolen.
+- Turn it off in System Settings > Privacy & Security, so the hub always comes back by itself. Anyone who takes the Mac could then read its files.
+
+**Reserve its address.** In your router's settings, find DHCP reservations (sometimes called static leases) and reserve the Mac's current address. This shows that address for a wired connection or Wi-Fi, usually one of these two:
+
+```sh
+ipconfig getifaddr en0
+ipconfig getifaddr en1
+```
+
+## 2. Install the hub
+
+Install Node.js 24 or later, for example with `brew install node`. Clone the repository into a folder such as `~/family-hub`. Avoid Desktop, Documents and Downloads, because macOS restricts background services there.
+
+In the repository:
+
+```sh
+npm ci
+cp config.example.json config.json
+open -e config.json
+npm run build
+npm start
+```
+
+Set your own location and time zone when the file opens, and save it before you go on. The next section explains calendars. To start without any, use `"calendars": []`.
+
+On your phone, connected to the home Wi-Fi, open `http://ADDRESS:8080`, using the Mac's address. If the page does not load, the Mac's firewall may be blocking it. Check it and allow Node:
+
+```sh
+/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add "$(realpath "$(which node)")"
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp "$(realpath "$(which node)")"
+```
+
+Press Control-C to stop the hub when it works.
+
+## 3. Add calendars
+
+Each calendar in `config.json` has a name to show, a color and an address:
+
+```json
+"calendars": [
+  { "name": "Family", "color": "teal", "url": "https://calendar.google.com/calendar/ical/…/basic.ics" },
+  { "name": "Soccer", "color": "lime", "url": "webcal://team.example/schedule.ics" }
+]
+```
+
+The colors are `coral`, `lime`, `green`, `teal`, `violet` and `pink`. If the same invitation is on several calendars, it appears once, under the one listed first. Restart the hub after a change.
+
+**Google calendars.** On a computer:
+
+1. Open [Google Calendar](https://calendar.google.com), then Settings (the gear) > Settings.
+2. Under "Settings for my calendars", choose the calendar, then "Integrate calendar".
+3. Copy the "Secret address in iCal format".
+
+Anyone with that address can read the whole calendar, so treat it like a password. Don't paste it into chats or commit it. If it gets out, choose Reset beside it and put the new address in `config.json`. Some work and school accounts don't offer a secret address, and those calendars can't be added.
+
+**Sports and other calendars.** Look on the team's or league's site for "Subscribe", "Sync" or "iCal", and copy the link's address. It usually starts with `webcal://` or ends in `.ics`. A downloaded file won't work, because it never updates.
+
+**Protect the file,** so that other accounts on the Mac can't read the addresses:
+
+```sh
+chmod 600 config.json
+```
+
+**What others can see.** Anyone on your home network can open the hub and read event titles, times and places. Descriptions, guests and calendar addresses are never sent. If visitors use your Wi-Fi, give them a guest network.
+
+**Where they appear.** Today's events are on Home. Our Week shows seven days, starting today. Touch a day to see everything on it.
+
+**See another week.** To check how a particular week looks, give its first day:
+
+```sh
+npm run preview -- 2026-08-30
+```
+
+Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. Its meals start empty and are gone when it stops, so you can try things without changing your own. The forecast is today's, because past ones aren't available.
+
+**How quickly changes appear.** The hub checks every 10 minutes, but each service decides when to update its feed. Google's can take longer than its own app.
+
+## 4. Plan dinners
+
+**List your meals on a phone.** On the home Wi-Fi, open `http://ADDRESS:8080/manage`, using the Mac's address. The Mac's local name works too, and doesn't change if the address does. This shows it:
+
+```sh
+echo "http://$(scutil --get LocalHostName).local:8080/manage"
+```
+
+Add the page to your phone's home screen to find it again. Anyone on your home network can open it and change the list, without a password.
+
+**Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. When a meal is removed from the list, days that already have it keep it.
+
+**Back it up.** The meals and dinners are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
+
+```sh
+sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
+```
+
+Time Machine covers the file too, if it covers this folder. To go back to a copy, stop the hub, put the copy in place and start the hub again. These are the commands once it starts automatically, as set up in the next section:
+
+```sh
+sudo launchctl bootout system/com.familyhub.hub
+rm -f data/hub.db data/hub.db-wal data/hub.db-shm
+cp ~/family-hub-DATE.db data/hub.db
+sudo launchctl bootstrap system /Library/LaunchDaemons/com.familyhub.hub.plist
+```
+
+If the hub cannot read the file, it stops, says so in its log and leaves the file alone.
+
+## 5. Start it automatically
+
+```sh
+npm run service
+```
+
+This writes a service definition and prints the commands to install, restart and remove it. Run the install commands. They ask for your password because they add a system service, but the hub itself runs as you.
+
+Then test it:
+
+1. Restart the Mac and don't log in. The page should load on your phone. (With FileVault on, enter the password first.)
+2. Log in and stop the hub with `pkill -f src/server/main.ts`. The page should load again within a minute.
+
+If it does not start, read the log:
+
+```sh
+tail -20 ~/Library/Logs/family-hub.log
+```
+
+A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
+
+## 6. Set up the frame
+
+In the kiosk app, set:
+
+- **Start address** to `http://ADDRESS:8080`, using the Mac's address and not a name ending in `.local`, which can be unreliable on Android.
+- **Orientation** to portrait, and full screen with the status and navigation bars hidden.
+- **Media volume,** in Android's own settings, to the maximum. The page cannot change it, and at 0 the hub's only sound is silent.
+- **Keep the screen on.** The page cannot do this itself without HTTPS.
+- **Reload on error,** so the frame keeps trying if it starts before the Mac after a power cut. Once the page has loaded, it recovers by itself.
+- **Start on boot.**
+- **DOM storage** on, if there is a setting for it. Without it, new versions appear at the next nightly reload instead of within two minutes.
+
+In Home HQ, these are set from a computer connected to the frame by USB, with Android's `adb` tool:
+
+```sh
+adb shell am start -n com.wesbos.homehq/.MainActivity --es url http://ADDRESS:8080/
+adb shell am start -n com.wesbos.homehq/.MainActivity --ez home true
+adb shell cmd package set-home-activity com.wesbos.homehq/.Home
+```
+
+The last two make it start on boot. If the third fails, repeat it after a few seconds. Then wait 30 seconds before you restart the frame, because Android saves the choice late. Don't rely on `adb reverse` to reach the hub: it needs the cable, and a restart clears it.
+
+Names vary between apps. If the app can limit which addresses open, allow only the hub's.
+
+## Updating
+
+```sh
+sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
+git pull
+npm ci
+npm run build
+sudo launchctl kickstart -k system/com.familyhub.hub
+```
+
+Restart the hub straight after building. The frame loads the new version within two minutes.
+
+After upgrading Node.js, restart the hub the same way. If it does not come back, run `npm run service` again and repeat the install commands, in case Node has moved. If the Mac's firewall is on, repeat the two firewall commands as well, because it treats each version as a new program.
+
+## Going back to an earlier version
+
+Find the commit you want with `git log --oneline`, then:
+
+```sh
+git checkout COMMIT
+npm ci
+npm run build
+sudo launchctl kickstart -k system/com.familyhub.hub
+```
+
+`git switch main` returns to the latest version. `config.json`, the meals and the dinners are left alone. If the log says that the stored data is from a newer version, go back to the copy you made before updating, as in section 4.

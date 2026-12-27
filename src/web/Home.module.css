@@ -1,0 +1,105 @@
+.home {
+  flex: 1;
+  min-height: 0;
+  padding: 40px var(--space-5) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The margin lines the digits up with the text below by eye. */
+.clock {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin-left: -9px;
+}
+
+/* Holds an unseen clock at full size, to measure whether it fits. */
+.clockSpace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.clockSpace > * {
+  width: max-content;
+}
+
+.time {
+  font: var(--text-clock-compact);
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+}
+
+.period {
+  font: var(--text-figure);
+  color: var(--ink-muted);
+}
+
+.date {
+  margin: 0;
+  font: var(--text-figure-small);
+}
+
+.today {
+  flex: 1;
+  min-height: 0;
+  padding-top: var(--space-3);
+  border-top: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.today h2 {
+  margin: 0;
+  font: var(--text-figure-small);
+}
+
+.events {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  row-gap: var(--space-3);
+  overflow: hidden;
+}
+
+.more {
+  min-height: 88px;
+  padding: 0 var(--space-4) 0 32px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-label);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.more:active {
+  background: var(--line);
+}
+
+/* Still measurable, but out of the way. */
+.more[hidden] {
+  position: absolute;
+  visibility: hidden;
+}
+
+.more svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 4;
+  stroke-linecap: round;
+}

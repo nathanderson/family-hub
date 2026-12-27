@@ -1,0 +1,113 @@
+.screen {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Always this tall, so nothing moves when the notice appears. */
+.footer {
+  flex-shrink: 0;
+  height: var(--touch-min);
+  padding: 0 var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  font: var(--text-label);
+  white-space: nowrap;
+}
+
+.noticeIcon,
+.infoIcon,
+.navigationIcon {
+  flex-shrink: 0;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.noticeIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke: var(--ink-muted);
+  stroke-width: 3.5;
+}
+
+/* The margin lines the icon up with the content above, not the space around it. */
+.info {
+  flex-shrink: 0;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: 0 -16px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.info:active {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.infoIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.navigation {
+  flex-shrink: 0;
+  padding: 12px var(--space-5) var(--space-3);
+  border-top: 2px solid var(--line);
+  display: flex;
+  gap: var(--space-2);
+}
+
+.navigation button {
+  flex: 1;
+  height: 96px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--ink-muted);
+  font: var(--text-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.navigation button[aria-current],
+.navigation button:active {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.navigationIcon {
+  width: 48px;
+  height: 48px;
+  stroke: currentColor;
+  stroke-width: 3;
+}

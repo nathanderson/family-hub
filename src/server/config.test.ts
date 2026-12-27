@@ -1,0 +1,105 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { loadConfig, parseConfig } from './config.ts';
+
+const required = {
+  locationName: 'Home',
+  latitude: 40.7,
+  longitude: -74,
+  timeZone: 'America/New_York',
+};
+
+test('fills in the optional settings', () => {
+  expect(parseConfig(required)).toEqual({
+    ...required,
+    temperatureUnit: 'fahrenheit',
+    clockFormat: '12h',
+    port: 8080,
+    calendars: [],
+  });
+});
+
+test('accepts the committed example', () => {
+  expect(parseConfig(JSON.parse(readFileSync('config.example.json', 'utf8'))).port).toBe(8080);
+});
+
+test.each([
+  ['locationName', ' '],
+  ['locationName', undefined],
+  ['latitude', 91],
+  ['latitude', undefined],
+  ['longitude', '-74'],
+  ['timeZone', 'America/Gotham'],
+  ['timeZone', '+05:00'],
+  ['timeZone', undefined],
+  ['temperatureUnit', 'kelvin'],
+  ['clockFormat', 24],
+  ['port', 80.5],
+  ['port', 0],
+  ['clockformat', '24h'],
+])('names %s when it is %j', (name, value) => {
+  expect(() => parseConfig({ ...required, [name]: value })).toThrow(`"${name}"`);
+});
+
+test('reports every problem at once', () => {
+  expect(() => parseConfig({ ...required, port: 0, latitude: 100 })).toThrow(
+    /"latitude"[^]*"port"/,
+  );
+});
+
+test('explains a missing file', () => {
+  expect(() => loadConfig('/nowhere/config.json', '/app/config.example.json')).toThrow(
+    /\/nowhere\/config\.json[^]*\/app\/config\.example\.json/,
+  );
+});
+
+test('explains a file that is not JSON', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'hub-')), 'config.json');
+  writeFileSync(path, '{ "port": ');
+  expect(() => loadConfig(path, 'example')).toThrow('not valid JSON');
+});
+
+const secret = 'https://calendar.example/private-abc123/basic.ics';
+
+test('reads several calendars, and subscription addresses as secure ones', () => {
+  const calendars = [
+    { name: 'Family', color: 'teal', url: secret },
+    { name: ' Soccer ', color: 'lime', url: 'webcal://team.example/games.ics' },
+    { name: 'Club', color: 'pink', url: 'http://club.example/all.ics' },
+  ];
+  expect(parseConfig({ ...required, calendars }).calendars).toEqual([
+    calendars[0],
+    { name: 'Soccer', color: 'lime', url: 'https://team.example/games.ics' },
+    calendars[2],
+  ]);
+});
+
+test.each([
+  [{ name: undefined }, 'Calendar 2: "name"'],
+  [{ color: 'red' }, 'Calendar 2 ("Soccer"): "color" must be one of coral, lime, green'],
+  [{ url: 'private-abc123' }, 'Calendar 2 ("Soccer"): "url"'],
+  [{ url: 'file:///private-abc123' }, 'Calendar 2 ("Soccer"): "url"'],
+  [{ colour: 'teal' }, 'Calendar 2 ("Soccer"): only'],
+])('explains a calendar with %j, without its address', (change, message) => {
+  const good = { name: 'Soccer', color: 'lime', url: secret };
+  const read = () => parseConfig({ ...required, calendars: [good, { ...good, ...change }] });
+  expect(read).toThrow(message);
+  expect(read).not.toThrow('abc123');
+});
+
+test('rejects calendars that are not a list', () => {
+  expect(() => parseConfig({ ...required, calendars: {} })).toThrow('"calendars" must be a list');
+});
+
+test.each([`{"calendars":[{"url":"${secret}" "name"`, `{"url": ${secret}}`, `"${secret}`])(
+  'never quotes a broken file, which could hold addresses: %#',
+  (text) => {
+    const path = join(mkdtempSync(join(tmpdir(), 'hub-')), 'config.json');
+    writeFileSync(path, text);
+    const read = () => loadConfig(path, 'example');
+    expect(read).toThrow('not valid JSON');
+    expect(read).not.toThrow(/abc123|calendar\.example|https/);
+  },
+);

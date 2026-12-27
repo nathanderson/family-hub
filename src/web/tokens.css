@@ -1,0 +1,57 @@
+/*
+ * Values from the Family Hub design system, under the same names. A test compares them with
+ * tests/fixtures/design-tokens.json, a copy of the design system's tokens. Change all three together.
+ */
+:root {
+  --ground: #0f1720;
+  --surface: #1b2733;
+  --line: #3a4a59;
+  --ink: #f5f2ea;
+  --ink-muted: #b7c2cc;
+  --sun: #ffc44d;
+  --rain: #6fbef5;
+  --cloud: #cbd5de;
+  --coral: #f06a45;
+  --lime: #e9f2a4;
+  --green: #62cf50;
+  --teal: #8fd0d0;
+  --violet: #a27dfa;
+  --pink: #c584b0;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 48px;
+  --space-5: 64px;
+
+  --radius-sm: 12px;
+  --radius-md: 24px;
+  --radius-lg: 40px;
+  --radius-full: 999px;
+
+  --touch-min: 72px;
+  --icon-sm: 40px;
+  --icon-md: 112px;
+  --icon-lg: 264px;
+  --icon-weather: 144px;
+  --icon-day: 64px;
+
+  --font-sans: Roboto, system-ui, sans-serif;
+
+  /* Text styles, for the `font` property. */
+  --text-clock: 500 304px/304px var(--font-sans);
+  --text-temperature: 500 208px/208px var(--font-sans);
+  --text-figure: 500 64px/72px var(--font-sans);
+  --text-heading: 500 60px/72px var(--font-sans);
+  --text-figure-small: 500 48px/56px var(--font-sans);
+  --text-body: 500 36px/48px var(--font-sans);
+  --text-label: 500 32px/40px var(--font-sans);
+  --text-clock-compact: 500 208px/208px var(--font-sans);
+  --text-temperature-compact: 500 112px/112px var(--font-sans);
+  --text-body-near: 500 28px/36px var(--font-sans);
+  --text-label-near: 500 24px/32px var(--font-sans);
+  --text-phone-title: 500 32px/40px var(--font-sans);
+  --text-phone-body: 500 18px/24px var(--font-sans);
+  --text-phone-label: 500 16px/22px var(--font-sans);
+  --tracking-tight: -0.03em;
+}

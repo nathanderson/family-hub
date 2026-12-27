@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs';
+import { CALENDAR_COLORS, type CalendarColor, type Settings } from '../shared/api.ts';
+
+export interface CalendarConfig {
+  name: string;
+  color: CalendarColor;
+  /** Often a secret: whoever has it can read the calendar. Never log it or send it to displays. */
+  url: string;
+}
+
+export interface Config extends Settings {
+  latitude: number;
+  longitude: number;
+  port: number;
+  calendars: CalendarConfig[];
+}
+
+/** A problem the household can fix, with a message written for them. */
+export class ConfigError extends Error {}
+
+const KNOWN = [
+  'locationName',
+  'latitude',
+  'longitude',
+  'timeZone',
+  'temperatureUnit',
+  'clockFormat',
+  'port',
+  'calendars',
+];
+
+function isTimeZone(value: string): boolean {
+  // Intl also accepts offsets such as "+05:00", which the weather source does not.
+  if (!/^[A-Za-z]/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Returns null for anything that is not a web address. */
+function feedAddress(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const url = URL.parse(value.trim().replace(/^webcals?:/i, 'https:'));
+  return url && /^https?:$/.test(url.protocol) ? url.href : null;
+}
+
+/** Messages name the calendar and never quote its address. */
+function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
+  if (!Array.isArray(input)) {
+    problems.push('"calendars" must be a list.');
+    return [];
+  }
+  return input.map((item: unknown, i): CalendarConfig => {
+    const raw = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+    const which = `Calendar ${i + 1}${name && ` ("${name}")`}`;
+    if (!name) problems.push(`${which}: "name" must be a name to show on the display.`);
+    if (!CALENDAR_COLORS.includes(raw.color as CalendarColor)) {
+      problems.push(`${which}: "color" must be one of ${CALENDAR_COLORS.join(', ')}.`);
+    }
+    const url = feedAddress(raw.url);
+    if (!url) problems.push(`${which}: "url" must be a web address.`);
+    if (Object.keys(raw).some((key) => !['name', 'color', 'url'].includes(key))) {
+      problems.push(`${which}: only "name", "color" and "url" can be set.`);
+    }
+    return { name, color: raw.color as CalendarColor, url: url ?? '' };
+  });
+}
+
+/** JavaScript's own message can quote the file, which holds secret addresses. */
+function jsonProblem(error: unknown): string {
+  const position = /line \d+ column \d+/.exec((error as Error).message);
+  return position
+    ? `look near ${position[0]}`
+    : 'check for a missing or extra comma, bracket or quotation mark';
+}
+
+export function parseConfig(input: unknown): Config {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new ConfigError('The configuration must be a JSON object.');
+  }
+  const raw = input as Record<string, unknown>;
+  const problems: string[] = [];
+
+  function read<T>(name: string, fallback: T, valid: (value: unknown) => boolean, rule: string): T {
+    const value = raw[name] ?? fallback;
+    if (!valid(value)) problems.push(`"${name}" ${rule}.`);
+    return value as T;
+  }
+  const between = (min: number, max: number) => (value: unknown) =>
+    typeof value === 'number' && value >= min && value <= max;
+
+  const config: Config = {
+    locationName: read(
+      'locationName',
+      '',
+      (v) => typeof v === 'string' && v.trim() !== '',
+      'must be a name to show on the display',
+    ),
+    latitude: read('latitude', NaN, between(-90, 90), 'must be a number from -90 to 90'),
+    longitude: read('longitude', NaN, between(-180, 180), 'must be a number from -180 to 180'),
+    timeZone: read(
+      'timeZone',
+      '',
+      (v) => typeof v === 'string' && isTimeZone(v),
+      'must be a time zone name such as "America/New_York"',
+    ),
+    temperatureUnit: read(
+      'temperatureUnit',
+      'fahrenheit',
+      (v) => v === 'fahrenheit' || v === 'celsius',
+      'must be "fahrenheit" or "celsius"',
+    ),
+    clockFormat: read(
+      'clockFormat',
+      '12h',
+      (v) => v === '12h' || v === '24h',
+      'must be "12h" or "24h"',
+    ),
+    port: read(
+      'port',
+      8080,
+      (v) => Number.isInteger(v) && between(1, 65535)(v),
+      'must be a whole number from 1 to 65535',
+    ),
+    calendars: parseCalendars(raw.calendars ?? [], problems),
+  };
+
+  // Catches misspelled optional settings, which would otherwise be ignored silently.
+  for (const name of Object.keys(raw)) {
+    if (!KNOWN.includes(name)) problems.push(`"${name}" is not a setting.`);
+  }
+  if (problems.length > 0) {
+    throw new ConfigError(`The configuration has problems:\n  ${problems.join('\n  ')}`);
+  }
+  return config;
+}
+
+export function loadConfig(path: string, examplePath: string): Config {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new ConfigError(
+      `There is no configuration file at ${path}.\nCopy ${examplePath} to that path and edit it.`,
+    );
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (error) {
+    throw new ConfigError(`${path} is not valid JSON: ${jsonProblem(error)}.`);
+  }
+  return parseConfig(json);
+}

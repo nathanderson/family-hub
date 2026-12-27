@@ -1,0 +1,345 @@
+{
+  "name": "Family Hub",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "dark",
+        "name": "Dark"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "ground",
+        "value": {
+          "dark": "#0f1720"
+        },
+        "usage": "Page background. The only full-screen color; dark so an always-on screen is gentle in a home."
+      },
+      {
+        "name": "surface",
+        "value": {
+          "dark": "#1b2733"
+        },
+        "usage": "Grouped content on ground: the forecast panel, notices, messages."
+      },
+      {
+        "name": "line",
+        "value": {
+          "dark": "#3a4a59"
+        },
+        "usage": "Hairline dividers only. Decorative; never the only sign of a control's edge."
+      },
+      {
+        "name": "ink",
+        "value": {
+          "dark": "#f5f2ea"
+        },
+        "usage": "Primary text on ground and surface: time, temperatures, headings."
+      },
+      {
+        "name": "ink-muted",
+        "value": {
+          "dark": "#b7c2cc"
+        },
+        "usage": "Secondary text on ground and surface: labels, location, low temperatures, notices, the (i) button."
+      },
+      {
+        "name": "sun",
+        "value": {
+          "dark": "#ffc44d"
+        },
+        "usage": "Sun and lightning in weather icons. Not for text or status."
+      },
+      {
+        "name": "rain",
+        "value": {
+          "dark": "#6fbef5"
+        },
+        "usage": "Rain and snow in weather icons, and the precipitation figure."
+      },
+      {
+        "name": "cloud",
+        "value": {
+          "dark": "#cbd5de"
+        },
+        "usage": "Clouds, fog and the moon in weather icons."
+      },
+      {
+        "name": "coral",
+        "value": {
+          "dark": "#f06a45"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "lime",
+        "value": {
+          "dark": "#e9f2a4"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "green",
+        "value": {
+          "dark": "#62cf50"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "teal",
+        "value": {
+          "dark": "#8fd0d0"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "violet",
+        "value": {
+          "dark": "#a27dfa"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      },
+      {
+        "name": "pink",
+        "value": {
+          "dark": "#c584b0"
+        },
+        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "Roboto, system-ui, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Wall display",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "clock",
+            "fontSize": "304px",
+            "lineHeight": "304px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "10:42",
+            "usage": "The time. One per screen."
+          },
+          {
+            "name": "temperature",
+            "fontSize": "208px",
+            "lineHeight": "208px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "48°",
+            "usage": "Current temperature. One per screen."
+          },
+          {
+            "name": "figure",
+            "fontSize": "64px",
+            "lineHeight": "72px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "54°",
+            "usage": "Today's high, low and precipitation; forecast highs; AM/PM."
+          },
+          {
+            "name": "heading",
+            "fontSize": "60px",
+            "lineHeight": "72px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Friday, December 25",
+            "usage": "The date, the current condition, message titles and the title of About."
+          },
+          {
+            "name": "figure-small",
+            "fontSize": "48px",
+            "lineHeight": "56px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "37°",
+            "usage": "Forecast lows."
+          },
+          {
+            "name": "body",
+            "fontSize": "36px",
+            "lineHeight": "48px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Home",
+            "usage": "Location, weekdays, supporting sentences."
+          },
+          {
+            "name": "label",
+            "fontSize": "32px",
+            "lineHeight": "40px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "High",
+            "usage": "Labels and notices. The smallest size for information."
+          },
+          {
+            "name": "clock-compact",
+            "fontSize": "208px",
+            "lineHeight": "208px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "10:42",
+            "usage": "The time on the home screen, above the day's events."
+          },
+          {
+            "name": "temperature-compact",
+            "fontSize": "112px",
+            "lineHeight": "112px",
+            "fontWeight": 500,
+            "letterSpacing": "-0.03em",
+            "sample": "48°",
+            "usage": "Current temperature on the home screen, above the day's events."
+          },
+          {
+            "name": "body-near",
+            "fontSize": "28px",
+            "lineHeight": "36px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Soccer practice",
+            "usage": "Events on Our Week and the details on About, which are read up close. Never on the home screen."
+          },
+          {
+            "name": "label-near",
+            "fontSize": "24px",
+            "lineHeight": "32px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Family · 12 Main Street",
+            "usage": "What goes with body-near: end times, calendars, places and forecasts on Our Week."
+          }
+        ]
+      },
+      {
+        "name": "Phone",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "phone-title",
+            "fontSize": "32px",
+            "lineHeight": "40px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Meals",
+            "usage": "The title of the phone page. Never on the display."
+          },
+          {
+            "name": "phone-body",
+            "fontSize": "18px",
+            "lineHeight": "24px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Pasta bake",
+            "usage": "Names, fields and buttons on the phone page. Never on the display."
+          },
+          {
+            "name": "phone-label",
+            "fontSize": "16px",
+            "lineHeight": "22px",
+            "fontWeight": 500,
+            "letterSpacing": "0",
+            "sample": "Add a meal",
+            "usage": "Labels, explanations and messages on the phone page, whose smallest text this is."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-1",
+        "value": "8px",
+        "usage": "Between an icon and its word, or a label and its value."
+      },
+      {
+        "name": "space-2",
+        "value": "16px",
+        "usage": "Between related lines."
+      },
+      {
+        "name": "space-3",
+        "value": "24px",
+        "usage": "Padding inside notices; between items in a row."
+      },
+      {
+        "name": "space-4",
+        "value": "48px",
+        "usage": "Panel padding; between an icon and the block it describes."
+      },
+      {
+        "name": "space-5",
+        "value": "64px",
+        "usage": "Left and right screen margin."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-sm",
+        "value": "12px",
+        "usage": "Fields and buttons on the phone page."
+      },
+      {
+        "name": "radius-md",
+        "value": "24px",
+        "usage": "Small blocks."
+      },
+      {
+        "name": "radius-lg",
+        "value": "40px",
+        "usage": "Panels."
+      },
+      {
+        "name": "radius-full",
+        "value": "999px",
+        "usage": "Notices."
+      }
+    ]
+  },
+  "size": {
+    "tokens": [
+      {
+        "name": "touch-min",
+        "value": "72px",
+        "usage": "Smallest side of anything that can be touched."
+      },
+      {
+        "name": "icon-sm",
+        "value": "40px",
+        "usage": "Icons inside notices and the (i) button."
+      },
+      {
+        "name": "icon-md",
+        "value": "112px",
+        "usage": "Forecast icons."
+      },
+      {
+        "name": "icon-lg",
+        "value": "264px",
+        "usage": "Current conditions icon."
+      },
+      {
+        "name": "icon-weather",
+        "value": "144px",
+        "usage": "Current conditions icon on the home screen, above the day's events."
+      },
+      {
+        "name": "icon-day",
+        "value": "64px",
+        "usage": "Forecast icon beside a day heading."
+      }
+    ]
+  }
+}

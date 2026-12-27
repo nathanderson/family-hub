@@ -1,0 +1,154 @@
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Shares the columns of the day's events: the word where they have their time, and the icon where
+   they have their bar. */
+.row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 4px 0;
+  font: var(--text-body-near);
+}
+
+.rowLabel {
+  color: var(--ink-muted);
+}
+
+/* Wider than its column, and centered in it. */
+.row .icon {
+  width: 36px;
+  height: 36px;
+  margin: 0 -13px;
+  color: var(--ink-muted);
+}
+
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.control {
+  flex-shrink: 0;
+  min-height: 112px;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink-muted);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.control:active,
+.choice:active {
+  background: var(--line);
+}
+
+.current {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font: var(--text-label);
+}
+
+.name,
+.none {
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.name {
+  color: var(--ink);
+}
+
+.choices {
+  flex: 1;
+  min-height: 0;
+  margin-top: var(--space-2);
+  padding-bottom: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Otherwise a list that scrolls would not make room for long names. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.choice {
+  box-sizing: border-box;
+  min-height: 88px;
+  padding: 12px var(--space-3);
+  border: 3px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-label);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.choiceName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clear {
+  flex-shrink: 0;
+  margin-top: var(--space-3);
+  border-color: var(--line);
+  background: none;
+}
+
+.choice[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+
+.empty {
+  margin-top: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.empty h3,
+.empty p {
+  margin: 0;
+}
+
+.empty h3 {
+  font: var(--text-body);
+}
+
+.empty p {
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+
+.empty .address {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

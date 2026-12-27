@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  /* Digits keep their width, so the time does not shift as it changes. */
+  font-variant-numeric: tabular-nums;
+  /* The display has nothing to select, and a long press should not start doing so. */
+  user-select: none;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
