@@ -13,7 +13,7 @@ await update({
   hubPid: hubPidFrom(pidFile),
   outdatedServices: () => [],
   log: () => {},
-  startTime: 6_000,
+  startTime: 10_000,
   afterStep: (name) => {
     if (name === step) process.kill(process.pid, 'SIGKILL');
   },

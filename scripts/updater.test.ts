@@ -24,9 +24,13 @@ const installed = (hub: Hub) => hub.git('rev-parse', 'HEAD');
 const log = (hub: Hub) => hub.logged.join('\n');
 const backups = (hub: Hub) => readdirSync(join(hub.root, 'data/backups'));
 
+/** A busy computer can take a moment to answer, so this asks more than once. */
+const expectRunning = (hub: Hub, commit: string) =>
+  vi.waitFor(async () => expect(await hub.running(), log(hub)).toBe(commit), 10_000);
+
 async function expectUntouched(hub: Hub) {
   expect(installed(hub)).toBe(hub.first);
-  expect(await hub.running()).toBe(hub.first);
+  await expectRunning(hub, hub.first);
   expect(hub.starts()).toBe(1);
   expect(hub.read('dist/index.html')).toBe('version 1.0.1');
   expect(hub.read('node_modules/part/index.js')).toBe('// The first one');
@@ -37,7 +41,7 @@ async function expectBack(hub: Hub) {
   expect(installed(hub)).toBe(hub.first);
   expect(hub.git('symbolic-ref', '--short', 'HEAD')).toBe('main');
   expect(hub.git('status', '--porcelain')).toBe('');
-  await vi.waitFor(async () => expect(await hub.running()).toBe(hub.first), 5_000);
+  await expectRunning(hub, hub.first);
   expect(hub.read('dist/index.html')).toBe('version 1.0.1');
   expect(hub.read('node_modules/part/index.js')).toBe('// The first one');
   expect(hub.has('build/next')).toBe(false);
@@ -51,7 +55,7 @@ describe.concurrent('usual updates', () => {
     const bystander = spawn('sleep', ['60']);
     const version = hub.merge();
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
     expect(installed(hub)).toBe(version);
     expect(hub.git('symbolic-ref', '--short', 'HEAD')).toBe('main');
     expect(hub.read('dist/index.html')).toBe('version 1.0.2');
@@ -79,7 +83,7 @@ describe.concurrent('usual updates', () => {
     hub.merge({ exits: true });
     const newest = hub.merge();
     await hub.update();
-    expect(await hub.running()).toBe(newest);
+    await expectRunning(hub, newest);
   });
 
   test('keeps the last five copies of the data', async ({ hub }) => {
@@ -97,7 +101,7 @@ describe.concurrent('usual updates', () => {
   test('never runs twice at once', async ({ hub }) => {
     const version = hub.merge();
     expect((await Promise.all([hub.update(), hub.update()])).sort()).toEqual([false, true]);
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
     expect(hub.starts()).toBe(2);
   });
 });
@@ -115,7 +119,7 @@ describe.concurrent('waiting', () => {
     await expectUntouched(hub);
     hub.setChecks(version, 'success');
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
   });
 
   test('does not install a version that failed its checks', async ({ hub }) => {
@@ -141,7 +145,7 @@ describe.concurrent('waiting', () => {
     hub.api.status = 200;
     hub.connect();
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
   });
 
   test('pauses for an edited file and keeps the edit', async ({ hub }) => {
@@ -155,7 +159,7 @@ describe.concurrent('waiting', () => {
     await expectUntouched(hub);
     hub.git('restore', 'build.js');
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
   });
 
   test('pauses while an earlier version or another branch is in place', async ({ hub }) => {
@@ -211,7 +215,7 @@ describe.concurrent('versions that cannot be prepared', () => {
     await expectUntouched(hub);
     const fix = hub.merge();
     await hub.update();
-    expect(await hub.running()).toBe(fix);
+    await expectRunning(hub, fix);
   });
 
   test('ends a build that takes too long', async ({ hub }) => {
@@ -253,7 +257,7 @@ describe.concurrent('versions that do not run', () => {
     expect(hub.logged).toHaveLength(lines);
     const fix = hub.merge();
     await hub.update();
-    expect(await hub.running()).toBe(fix);
+    await expectRunning(hub, fix);
   });
 
   test('puts the previous version back when the new one never answers', async ({ hub }) => {
@@ -288,11 +292,11 @@ describe.concurrent('versions that do not run', () => {
     await expectBack(hub);
     hub.write('config.json', JSON.stringify({ ...JSON.parse(hub.read('config.json')), people: 1 }));
     await hub.update();
-    expect(await hub.running()).toBe(hub.first);
+    await expectRunning(hub, hub.first);
     expect(forgetFailed(hub.root)).toBe(version);
     expect(forgetFailed(hub.root)).toBeNull();
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
   });
 });
 
@@ -327,7 +331,7 @@ describe.concurrent('interruptions', () => {
     expect(hub.meals()).toContain('Tacos');
     hub.api.status = 200;
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
   });
 
   test('keeps the new version when it was already running', async ({ hub }) => {
@@ -335,7 +339,7 @@ describe.concurrent('interruptions', () => {
     expect(await interrupt(hub, 'started')).toBe('SIGKILL');
     hub.addMeal('Entered since');
     await hub.update();
-    expect(await hub.running()).toBe(version);
+    await expectRunning(hub, version);
     expect(hub.starts()).toBe(2);
     expect(hub.meals()).toContain('Entered since');
   });

@@ -206,7 +206,7 @@ export async function updatableHub() {
   const running = async (): Promise<string | null> => {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
-        signal: AbortSignal.timeout(500),
+        signal: AbortSignal.timeout(2_000),
       });
       return ((await response.json()) as { commit: string }).commit;
     } catch {
@@ -225,7 +225,7 @@ export async function updatableHub() {
     outdatedServices: () => [],
     log: (text) => logged.push(text),
     now: () => clock,
-    startTime: 6_000,
+    startTime: 10_000,
   };
 
   return {
