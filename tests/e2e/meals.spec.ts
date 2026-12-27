@@ -1,5 +1,5 @@
-import { expect, test as base, type Page } from '@playwright/test';
-import type { HubState, ManageState, Meal } from '../../src/shared/api.ts';
+import type { Page } from '@playwright/test';
+import type { Meal } from '../../src/shared/api.ts';
 import { daysFrom } from '../../src/shared/days.ts';
 import {
   enlargeText,
@@ -11,16 +11,7 @@ import {
   widest,
   WIDEST_NOW,
 } from './frame.ts';
-import { startHub } from './hub.ts';
-
-/** A hub of its own for each test that changes something. */
-const test = base.extend<{ hub: string }>({
-  hub: async ({}, use) => {
-    const { address, close } = await startHub(0);
-    await use(address);
-    await close();
-  },
-});
+import { change, expect, expectUsable, state, test } from './own-hub.ts';
 
 const longest = 'Slow-roasted shoulder of pork with roast potatoes and greens';
 const names = [
@@ -137,18 +128,6 @@ for (const height of [1920, 1800]) {
   }
 }
 
-const state = async (hub: string) => (await (await fetch(`${hub}/api/state`)).json()) as HubState;
-/** Changes the hub as one of its own pages would. */
-async function change(hub: string, method: string, path: string, body?: object) {
-  const response = await fetch(hub + path, {
-    method,
-    headers: { origin: hub, 'content-type': 'application/json' },
-    ...(body && { body: JSON.stringify(body) }),
-  });
-  expect(response.status).toBe(200);
-  return (await response.json()) as ManageState;
-}
-
 test('refuses a change from another website', async ({ page, hub, baseURL }) => {
   // Another port of this computer is another website to a browser.
   await page.goto(`${baseURL}/manage`);
@@ -177,28 +156,6 @@ test('says on the display when a dinner was not saved', async ({ page, hub }) =>
 for (const width of [360, 430]) {
   test.describe(`on a phone ${width} px wide`, () => {
     test.use({ viewport: { width, height: 740 }, isMobile: true, deviceScaleFactor: 3 });
-
-    /** Nothing to the side of the screen, and nothing too small to touch or read. */
-    async function expectUsable(page: Page) {
-      const found = await page.evaluate(() => ({
-        width: document.documentElement.scrollWidth,
-        zoom: window.visualViewport!.scale,
-        controls: [...document.querySelectorAll('button, input')].map((control) => {
-          const { left, right, height } = control.getBoundingClientRect();
-          const cut = control.matches('button') && control.scrollWidth > control.clientWidth;
-          return { left, right, height, cut, font: parseFloat(getComputedStyle(control).fontSize) };
-        }),
-      }));
-      expect(found.width).toBe(width);
-      expect(found.zoom).toBe(1);
-      for (const { left, right, height, cut, font } of found.controls) {
-        expect(left).toBeGreaterThanOrEqual(0);
-        expect(right).toBeLessThanOrEqual(width);
-        expect(height).toBeGreaterThanOrEqual(48);
-        expect(font).toBeGreaterThanOrEqual(16);
-        expect(cut).toBe(false);
-      }
-    }
 
     test('adds, renames and removes meals by touch, then plans one on the display', async ({ page, hub, browser }) => {
       await page.goto(`${hub}/manage`);
@@ -242,7 +199,8 @@ for (const width of [360, 430]) {
     test('does the same with only a keyboard', async ({ page, hub }) => {
       await page.goto(`${hub}/manage`);
       await expect(page.getByLabel('Add a meal')).toBeVisible();
-      await page.keyboard.press('Tab');
+      // Past the three sections.
+      for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
       await expect(page.getByLabel('Add a meal')).toBeFocused();
       for (const name of ['Chili', 'Tacos']) {
         await page.keyboard.type(name);

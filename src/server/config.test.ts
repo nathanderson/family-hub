@@ -65,28 +65,34 @@ const secret = 'https://calendar.example/private-abc123/basic.ics';
 
 test('reads several calendars, and subscription addresses as secure ones', () => {
   const calendars = [
-    { name: 'Family', color: 'teal', url: secret },
-    { name: ' Soccer ', color: 'lime', url: 'webcal://team.example/games.ics' },
-    { name: 'Club', color: 'pink', url: 'http://club.example/all.ics' },
+    { name: 'Family', url: secret },
+    { name: ' Soccer ', url: 'webcal://team.example/games.ics' },
+    { name: 'Club', url: 'http://club.example/all.ics' },
   ];
   expect(parseConfig({ ...required, calendars }).calendars).toEqual([
     calendars[0],
-    { name: 'Soccer', color: 'lime', url: 'https://team.example/games.ics' },
+    { name: 'Soccer', url: 'https://team.example/games.ics' },
     calendars[2],
   ]);
 });
 
 test.each([
   [{ name: undefined }, 'Calendar 2: "name"'],
-  [{ color: 'red' }, 'Calendar 2 ("Soccer"): "color" must be one of coral, lime, green'],
   [{ url: 'private-abc123' }, 'Calendar 2 ("Soccer"): "url"'],
   [{ url: 'file:///private-abc123' }, 'Calendar 2 ("Soccer"): "url"'],
   [{ colour: 'teal' }, 'Calendar 2 ("Soccer"): only'],
+  [{ name: 'FAMILY' }, 'Calendar 2 ("FAMILY"): calendar 1 has the same name'],
 ])('explains a calendar with %j, without its address', (change, message) => {
-  const good = { name: 'Soccer', color: 'lime', url: secret };
-  const read = () => parseConfig({ ...required, calendars: [good, { ...good, ...change }] });
+  const good = { name: 'Soccer', url: secret };
+  const calendars = [{ ...good, name: 'Family' }, { ...good, ...change }];
+  const read = () => parseConfig({ ...required, calendars });
   expect(read).toThrow(message);
   expect(read).not.toThrow('abc123');
+});
+
+test.each(['teal', 'red', 7, null])('ignores the color %j that earlier versions asked for', (color) => {
+  const calendars = [{ name: 'Family', color, url: secret }];
+  expect(parseConfig({ ...required, calendars }).calendars).toEqual([{ name: 'Family', url: secret }]);
 });
 
 test('rejects calendars that are not a list', () => {

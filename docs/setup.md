@@ -51,16 +51,16 @@ Press Control-C to stop the hub when it works.
 
 ## 3. Add calendars
 
-Each calendar in `config.json` has a name to show, a color and an address:
+Each calendar in `config.json` has a name to show and an address:
 
 ```json
 "calendars": [
-  { "name": "Family", "color": "teal", "url": "https://calendar.google.com/calendar/ical/…/basic.ics" },
-  { "name": "Soccer", "color": "lime", "url": "webcal://team.example/schedule.ics" }
+  { "name": "Family", "url": "https://calendar.google.com/calendar/ical/…/basic.ics" },
+  { "name": "Soccer", "url": "webcal://team.example/schedule.ics" }
 ]
 ```
 
-The colors are `coral`, `lime`, `green`, `teal`, `violet` and `pink`. If the same invitation is on several calendars, it appears once, under the one listed first. Restart the hub after a change.
+Each calendar needs a name of its own. If the same invitation is on several calendars, it appears once, under the one listed first. Restart the hub after a change.
 
 **Google calendars.** On a computer:
 
@@ -88,23 +88,49 @@ chmod 600 config.json
 npm run preview -- 2026-08-30
 ```
 
-Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. Its meals start empty and are gone when it stops, so you can try things without changing your own. The forecast is today's, because past ones aren't available.
+Then open <http://localhost:5174>. It uses your real calendars, and the usual hub keeps running. Its meals and people start empty and are gone when it stops, so you can try things without changing your own. The forecast is today's, because past ones aren't available.
 
 **How quickly changes appear.** The hub checks every 10 minutes, but each service decides when to update its feed. Google's can take longer than its own app.
 
-## 4. Plan dinners
+## 4. Add the family
 
-**List your meals on a phone.** On the home Wi-Fi, open `http://ADDRESS:8080/manage`, using the Mac's address. The Mac's local name works too, and doesn't change if the address does. This shows it:
+Events show whose they are by color, once the hub knows who is in the family.
+
+**Open the phone page.** On the home Wi-Fi, open `http://ADDRESS:8080/manage` on a phone, using the Mac's address. The Mac's local name works too, and doesn't change if the address does. This shows it:
 
 ```sh
 echo "http://$(scutil --get LocalHostName).local:8080/manage"
 ```
 
-Add the page to your phone's home screen to find it again. Anyone on your home network can open it and change the list, without a password.
+Add the page to your phone's home screen to find it again. Anyone on your home network can open it and make changes, without a password.
+
+**Add people.** Touch People, and add everyone with a color. There are six colors and nobody shares one, so the list holds six people. The frame shows changes within a minute.
+
+**Link calendars.** Touch Calendars, and choose whose each one is. All events of a linked calendar are that person's, whatever their titles say. Leave calendars that several people share linked to nobody.
+
+**Name people in titles.** On a calendar that is linked to nobody, events belong to everyone whose name is in the title:
+
+| Title | Whose it is |
+| --- | --- |
+| Reese FCW game | Reese's |
+| Reese & Colby dentist | Both |
+| REESE'S recital | Reese's |
+| Noah's party | Not Noa's, because only whole names count |
+| Movie night | Nobody's, so it shows its calendar's name |
+
+The name has to be as it is in the list. Nicknames don't count. A name that is also a word, such as Will or May, can match by mistake. Linking the calendar to someone avoids it, because titles then don't count.
+
+An event on several calendars belongs to the people of all those that are linked. Links go by the calendar's name, so after you change a name in `config.json`, link that calendar again.
+
+**See one person's week.** Our Week lists everyone at the bottom. Touch a name to see only that person's events, and touch it again to see everyone's. The frame also goes back to everyone's when it returns to Home.
+
+## 5. Plan dinners
+
+**List your meals on a phone.** Open the phone page from section 4, which starts with Meals.
 
 **Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. When a meal is removed from the list, days that already have it keep it.
 
-**Back it up.** The meals and dinners are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
+**Back it up.** The meals, dinners, people and links are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
 
 ```sh
 sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
@@ -121,7 +147,7 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/com.familyhub.hub.plist
 
 If the hub cannot read the file, it stops, says so in its log and leaves the file alone.
 
-## 5. Start it automatically
+## 6. Start it automatically
 
 ```sh
 npm run service
@@ -142,7 +168,7 @@ tail -20 ~/Library/Logs/family-hub.log
 
 A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
 
-## 6. Set up the frame
+## 7. Set up the frame
 
 In the kiosk app, set:
 
@@ -178,6 +204,8 @@ sudo launchctl kickstart -k system/com.familyhub.hub
 
 Restart the hub straight after building. The frame loads the new version within two minutes.
 
+**The first time you update to a version with people,** check `config.json` before you restart: two calendars can't have the same name. Then add the family, as in section 4. Until you do, every event is without a color. Calendars no longer need a `"color"`, but keep those you have until you are sure that you won't go back, because earlier versions don't start without them.
+
 After upgrading Node.js, restart the hub the same way. If it does not come back, run `npm run service` again and repeat the install commands, in case Node has moved. If the Mac's firewall is on, repeat the two firewall commands as well, because it treats each version as a new program.
 
 ## Going back to an earlier version
@@ -191,4 +219,4 @@ npm run build
 sudo launchctl kickstart -k system/com.familyhub.hub
 ```
 
-`git switch main` returns to the latest version. `config.json`, the meals and the dinners are left alone. If the log says that the stored data is from a newer version, go back to the copy you made before updating, as in section 4.
+`git switch main` returns to the latest version. `config.json` and what the family has entered are left alone. If the log says that the stored data is from a newer version, go back to the copy you made before updating, as in section 5. Versions from before people need a `"color"` for each calendar in `config.json`: `coral`, `lime`, `green`, `teal`, `violet` or `pink`.

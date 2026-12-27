@@ -1,4 +1,4 @@
-import { CALENDAR_DAYS, type Calendar, type CalendarEvent } from '../shared/api.ts';
+import { CALENDAR_DAYS, type Calendar, type CalendarEvent, type Person } from '../shared/api.ts';
 import { addDays } from '../shared/days.ts';
 import { clockTime, localDate } from './local-time.ts';
 
@@ -33,6 +33,10 @@ function onDay(event: CalendarEvent, date: string, timeZone: string): DayEvent |
     end: lastDate === date ? end : null,
   };
 }
+
+/** Those that belong to one person, alone or with others. */
+export const eventsOf = (person: Person, events: CalendarEvent[]): CalendarEvent[] =>
+  events.filter(({ people }) => people.includes(person.id));
 
 /** A day's events: those that last all day, then the others by start time. */
 export function eventsOn(date: string, events: CalendarEvent[], timeZone: string): DayEvent[] {

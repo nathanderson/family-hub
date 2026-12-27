@@ -10,14 +10,13 @@ export async function startHub(port: number) {
   const app = buildApp({
     settings,
     weather: { latest: weather },
-    calendars: calendars.map(({ name, color, lastUpdated }, i) => ({
+    calendars: calendars.map(({ name, lastUpdated }, i) => ({
       name,
-      color,
       feed: {
         lastSuccess: new Date(lastUpdated!),
         latest: events
           .filter(({ calendar }) => calendar === i)
-          .map(({ id, calendar: _, ...event }) => ({ key: id, ...event })),
+          .map(({ id, calendar: _, people: __, ...event }) => ({ key: id, ...event })),
       },
     })),
     store: openStore(':memory:'),

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { CALENDAR_COLORS, type CalendarColor, type Settings } from '../shared/api.ts';
+import type { Settings } from '../shared/api.ts';
+import { nameKey } from '../shared/names.ts';
 
 export interface CalendarConfig {
   name: string;
-  color: CalendarColor;
   /** Often a secret: whoever has it can read the calendar. Never log it or send it to displays. */
   url: string;
 }
@@ -53,21 +53,29 @@ function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
     problems.push('"calendars" must be a list.');
     return [];
   }
-  return input.map((item: unknown, i): CalendarConfig => {
+  const calendars = input.map((item: unknown, i): CalendarConfig => {
     const raw = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const name = typeof raw.name === 'string' ? raw.name.trim() : '';
     const which = `Calendar ${i + 1}${name && ` ("${name}")`}`;
     if (!name) problems.push(`${which}: "name" must be a name to show on the display.`);
-    if (!CALENDAR_COLORS.includes(raw.color as CalendarColor)) {
-      problems.push(`${which}: "color" must be one of ${CALENDAR_COLORS.join(', ')}.`);
-    }
     const url = feedAddress(raw.url);
     if (!url) problems.push(`${which}: "url" must be a web address.`);
+    // Earlier versions required a color. It no longer means anything, and does no harm.
     if (Object.keys(raw).some((key) => !['name', 'color', 'url'].includes(key))) {
-      problems.push(`${which}: only "name", "color" and "url" can be set.`);
+      problems.push(`${which}: only "name" and "url" can be set.`);
     }
-    return { name, color: raw.color as CalendarColor, url: url ?? '' };
+    return { name, url: url ?? '' };
   });
+  // Links to people refer to calendars by name.
+  for (const [i, { name }] of calendars.entries()) {
+    const first = calendars.findIndex((other) => nameKey(other.name) === nameKey(name));
+    if (name && first < i) {
+      problems.push(
+        `Calendar ${i + 1} ("${name}"): calendar ${first + 1} has the same name. Each needs its own.`,
+      );
+    }
+  }
+  return calendars;
 }
 
 /** JavaScript's own message can quote the file, which holds secret addresses. */

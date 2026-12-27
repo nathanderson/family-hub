@@ -1,0 +1,88 @@
+.bar {
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar > span {
+  flex: 1;
+}
+
+.everyone {
+  background: var(--ink);
+}
+
+.nobody {
+  border: 3px solid var(--ink-muted);
+}
+
+/* When the names are too wide together, columns share the space evenly and give back what they
+   don't need. So the longest names are cut off first, and short ones stay whole. */
+.legend {
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(var(--touch-min), max-content);
+  gap: var(--space-1);
+}
+
+.legend button {
+  box-sizing: border-box;
+  height: var(--touch-min);
+  padding: 0 12px;
+  border: 3px solid var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-label-near);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tight {
+  gap: 4px;
+}
+
+.tight button {
+  padding: 0 var(--space-1);
+  gap: 6px;
+}
+
+.legend button.other {
+  color: var(--ink-muted);
+}
+
+.legend button[aria-pressed='true'],
+.legend button:active {
+  border-color: var(--ink);
+  background: var(--line);
+}
+
+.color {
+  flex-shrink: 0;
+  width: 12px;
+  height: 36px;
+  border-radius: var(--radius-full);
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legend svg {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
