@@ -2,18 +2,18 @@
 
 ## 1. Design
 
-- [ ] 1.1 Add chore rows (to do, done, overdue, with and without a person) and the phone page's schedule and people controls to the design system; verify contrast is at least 4.5:1 for text, done and overdue are distinguishable without color, and chore rows are at least 72 px high
-- [ ] 1.2 Design the home screen with events and chores (usual, busy, all done, none due), the Chores screen (usual, overdue, none set up, change not saved, unavailable) and the phone page (moving between sections, chore list, chore form, people, errors); verify the owner has approved them, with the home screen viewed on the frame if it is available
+- [ ] 1.1 Add chore rows (to do, done, overdue, with and without a person) and the phone page's schedule controls to the design system; verify contrast is at least 4.5:1 for text, done and overdue are distinguishable without color, and chore rows are at least 72 px high
+- [ ] 1.2 Design the home screen with events and chores (usual, busy, all done, none due), the Chores screen (usual, overdue, none set up, change not saved, unavailable) and the phone page (chore list, chore form, errors); verify the owner has approved them, with the home screen viewed on the frame if it is available
 
 ## 2. Schedules and storage
 
 - [ ] 2.1 Implement schedules and overdue rules as pure functions over calendar dates; verify unit tests cover every schedule type, every second week across a new year, short months, a leap day, several missed days, and a changed schedule
-- [ ] 2.2 Add people, chores and completions to the store with a schema upgrade; verify tests cover upgrading a file that holds meals and dinners without losing them, and removing a person or chore
+- [ ] 2.2 Add chores and completions to the store with a schema upgrade; verify tests cover upgrading a file that holds meals, dinners, people and calendar links without losing them, removing a chore, and removing a person who has chores
 
 ## 3. Hub API
 
 - [ ] 3.1 Add chores to `/api/state` and the completion endpoints; verify tests cover repeated requests, undo, clearing several missed days, and dates that are not listed
-- [ ] 3.2 Add the endpoints for managing chores and people with shared validation; verify tests cover each invalid entry and that the error names its field and that requests from other websites are refused
+- [ ] 3.2 Add the endpoints for managing chores with shared validation; verify tests cover each invalid entry and that the error names its field and that requests from other websites are refused
 
 ## 4. Display
 
@@ -24,11 +24,11 @@
 
 ## 5. Phone page
 
-- [ ] 5.1 Divide the phone page into Meals, Chores and People; verify tests cover moving between them, the phone's back button, and opening a section by its address
-- [ ] 5.2 Build the chore list and form, with the schedule in words and suggested handling of missed chores; verify component tests cover adding, changing, removing, validation messages, and keeping entries when a save fails
-- [ ] 5.3 Build people management; verify component tests cover adding, renaming, recoloring, and removing a person who has chores
+- [ ] 5.1 Add the Chores section to the phone page; verify tests cover reaching it from the other sections and opening it by its address
+- [ ] 5.2 Build the chore list and form, with the schedule in words and suggested handling of missed chores; verify component tests cover adding with and without a person, changing, removing, validation messages, and keeping entries when a save fails
+- [ ] 5.3 Say how many chores are affected when removing a person; verify component tests cover a person with chores, with none, and with both chores and linked calendars
 - [ ] 5.4 Verify the page in browser tests at 360 and 430 px wide, with touch and with a keyboard only, and that a chore added there appears on the display
-- [ ] 5.5 Add chores and people to the phone page section of `docs/setup.md`, and backing up before an update; verify the steps for rolling back with a copy made by the documented command
+- [ ] 5.5 Add chores to the phone page section of `docs/setup.md`, and backing up before an update; verify the steps for rolling back with a copy made by the documented command
 
 ## 6. Integration checks
 
@@ -37,4 +37,4 @@
 
 ## Workflow follow-up
 
-- Implement and archive `add-family-calendar` and then `add-meal-plan` first, because this change uses the navigation bar, home layout and colors of one, and the storage and phone page of the other.
+- Implement and archive `add-family-calendar`, `add-meal-plan` and then `add-family-members` first. This change uses the navigation bar and home layout of the first, the storage and phone page of the second, and the people and phone page sections of the third.

@@ -28,8 +28,8 @@
 ## 4. Integration checks
 
 - [x] 4.1 Run `npm run check` with outside network access blocked; verify everything passes
-- [ ] 4.2 Connect the family's real calendars (needs the owner); verify a sample of events, including a repeating one, matches Google Calendar, and record how long a new event takes to appear
-- [ ] 4.3 Use it on the frame for a day (needs the owner); verify touch, scrolling and readability from across the room
+- [x] 4.2 Connect the family's real calendars (needs the owner); verify a sample of events, including a repeating one, matches Google Calendar, and record how long a new event takes to appear
+- [x] 4.3 Use it on the frame for a day (needs the owner); verify touch, scrolling and readability from across the room
 
 ## Workflow follow-up
 
