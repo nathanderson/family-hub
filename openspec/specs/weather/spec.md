@@ -29,16 +29,20 @@ The system SHALL show today's high, low and chance of precipitation.
 - **THEN** the dashboard shows today's high, low and precipitation chance as a percentage
 
 ### Requirement: Daily forecast
-The system SHALL show a forecast for the four days after today, each with weekday, condition icon, high and low.
+The system SHALL show a forecast for each day on the Our Week screen, with that day's name, with its condition icon, high and low.
 
 #### Scenario: Forecast available
 - **WHEN** forecast data is available
-- **THEN** the dashboard shows the next four days in date order
+- **THEN** today and the six days after it each show their forecast
 
 #### Scenario: Day changes before new data arrives
 - **WHEN** midnight passes and the latest data was retrieved the previous day
 - **THEN** today's outlook uses the entry for the new date
 - **AND** the previous day is not shown
+
+#### Scenario: Weather unavailable
+- **WHEN** weather is unavailable
+- **THEN** the days and events appear without a forecast
 
 ### Requirement: Temperature units
 The system SHALL show all temperatures as whole degrees in the configured unit, Fahrenheit or Celsius.
@@ -86,8 +90,12 @@ The system SHALL show a short "weather unavailable" message in place of weather 
 - **THEN** the dashboard replaces the weather with the unavailable message
 
 ### Requirement: Weather attribution
-The system SHALL show visible credit to the weather data source, including its web address, wherever weather data is displayed.
+The system SHALL show visible credit to the weather data source, including its web address, on the About screen, which SHALL be one touch away from every screen that displays weather data.
 
 #### Scenario: Credit is touched
 - **WHEN** someone touches the credit on the display
-- **THEN** the display stays on the dashboard
+- **THEN** the display stays on the About screen
+
+#### Scenario: Finding the credit
+- **WHEN** someone touches the (i) button on a screen showing weather
+- **THEN** the credit is visible without scrolling

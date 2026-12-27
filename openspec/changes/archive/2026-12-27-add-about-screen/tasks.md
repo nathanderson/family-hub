@@ -23,7 +23,7 @@
 
 - [x] 4.1 Extend the browser tests to the About screen and remove the credit's exceptions; verify fit at both heights and at 100% and 130% text, minimum text sizes, 72 px touch targets, that nothing moves when the connection notice appears, and that touching addresses keeps the page
 - [x] 4.2 Run `npm run check` with outside network access blocked; verify everything passes
-- [ ] 4.3 Try it on the frame (needs the owner); verify the (i) is easy to touch, a phone reads the QR code, the picture is sharp, and its greeting can be heard
+- [x] 4.3 Try it on the frame (needs the owner); verify the (i) is easy to touch, a phone reads the QR code, the picture is sharp, and its greeting can be heard
 
 ## Workflow follow-up
 
