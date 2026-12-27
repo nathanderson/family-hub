@@ -42,7 +42,7 @@
         "value": {
           "dark": "#b7c2cc"
         },
-        "usage": "Secondary text on ground and surface: labels, location, low temperatures, credit, notices."
+        "usage": "Secondary text on ground and surface: labels, location, low temperatures, notices, the (i) button."
       },
       {
         "name": "sun",
@@ -153,7 +153,7 @@
             "fontWeight": 500,
             "letterSpacing": "0",
             "sample": "Friday, December 25",
-            "usage": "The date, the current condition, and message titles."
+            "usage": "The date, the current condition, message titles and the title of About."
           },
           {
             "name": "figure-small",
@@ -183,15 +183,6 @@
             "usage": "Labels and notices. The smallest size for information."
           },
           {
-            "name": "credit",
-            "fontSize": "22px",
-            "lineHeight": "28px",
-            "fontWeight": 500,
-            "letterSpacing": "0",
-            "sample": "Weather data by Open-Meteo.com",
-            "usage": "Data source credit only."
-          },
-          {
             "name": "clock-compact",
             "fontSize": "208px",
             "lineHeight": "208px",
@@ -216,7 +207,7 @@
             "fontWeight": 500,
             "letterSpacing": "0",
             "sample": "Soccer practice",
-            "usage": "Events on Our Week, which is read up close. Never on the home screen."
+            "usage": "Events on Our Week and the details on About, which are read up close. Never on the home screen."
           },
           {
             "name": "label-near",
@@ -289,7 +280,7 @@
       {
         "name": "icon-sm",
         "value": "40px",
-        "usage": "Icons inside notices."
+        "usage": "Icons inside notices and the (i) button."
       },
       {
         "name": "icon-md",

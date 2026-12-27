@@ -8,7 +8,7 @@
 
 - Replace the weather credit in the bottom right corner with an (i) button that opens a new About screen. The main screens no longer show the credit.
 - Add an About screen with the credits the display owes, the developer's name, the project's license, and the address of its code on GitHub with a QR code to open it on a phone.
-- Add an easter egg: a small, unexplained character on the About screen. Touching it shows the picture as large as the display allows, and another touch closes it.
+- Add an easter egg: a small, unexplained character on the About screen. Touching it fills the display with the picture, and another touch closes it.
 
 Not included: links that open other websites on the display, settings, and version or status information.
 

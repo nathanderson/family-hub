@@ -55,3 +55,5 @@ Colors, text sizes and spacing in `src/web/tokens.css` come from the Family Hub 
 ## Weather data
 
 [Weather data by Open-Meteo.com](https://open-meteo.com/), under the [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). The hub rounds temperatures and groups weather codes into a few conditions. Open-Meteo's free service is for non-commercial use.
+
+The display shows this credit on its About screen, behind the (i) in the bottom right corner, along with the other credits. The hub serves the license notices of the libraries in the display at `/assets/licenses.md`.

@@ -4,8 +4,12 @@ import { isNotUpdating } from './freshness.ts';
 import { timeText } from './local-time.ts';
 import styles from './Screen.module.css';
 
-/** `day` belongs to the week, and has no destination of its own. */
-export type View = { name: 'home' } | { name: 'week' } | { name: 'day'; date: string };
+/** `day` belongs to the week, and `about` to nothing, so neither has a destination of its own. */
+export type View =
+  | { name: 'home' }
+  | { name: 'week' }
+  | { name: 'day'; date: string }
+  | { name: 'about' };
 type Destination = 'home' | 'week';
 
 /** What every screen is given. */
@@ -26,6 +30,12 @@ const calendarIcon = (
 const icons = {
   home: <path d="M6 19L20 7L34 19M10 17V33H30V17" />,
   calendar: calendarIcon,
+  info: (
+    <>
+      <circle cx="20" cy="20" r="15" />
+      <path d="M20 19V27M20 13V13.01" />
+    </>
+  ),
   disconnected: (
     <>
       <path d="M5 16A22 22 0 0 1 35 16M11 23A13 13 0 0 1 29 23M7 35L33 7" />
@@ -64,16 +74,14 @@ const DESTINATIONS: { name: Destination; icon: 'home' | 'calendar'; label: strin
 ];
 
 interface Props {
-  name: Destination;
+  name: Destination | 'about';
   onOpen: (view: View) => void;
   notice?: NoticeText | null | undefined;
-  /** Whether the screen shows weather, whose source has to be credited. */
-  credit: boolean;
   children: ReactNode;
 }
 
-/** The frame around every screen: its content, then a notice and credit, then navigation. */
-export function Screen({ name, onOpen, notice, credit, children }: Props) {
+/** The frame around every screen: its content, then a notice and the way to About, then navigation. */
+export function Screen({ name, onOpen, notice, children }: Props) {
   return (
     <div className={styles.screen}>
       <main className={styles.content}>{children}</main>
@@ -84,7 +92,16 @@ export function Screen({ name, onOpen, notice, credit, children }: Props) {
             {notice.text}
           </div>
         )}
-        {credit && <span className={styles.credit}>Weather data by Open-Meteo.com</span>}
+        {name !== 'about' && (
+          <button
+            type="button"
+            className={styles.info}
+            aria-label="About Family Hub"
+            onClick={() => onOpen({ name: 'about' })}
+          >
+            <Icon name="info" className={styles.infoIcon} />
+          </button>
+        )}
       </footer>
       <nav className={styles.navigation} aria-label="Screens">
         {DESTINATIONS.map((destination) => (

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { AboutScreen } from './AboutScreen.tsx';
 import { DayScreen } from './DayScreen.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { Home } from './Home.tsx';
@@ -30,6 +31,7 @@ function Display({ page, reload }: Props) {
   }
   const props = { state: hub.state, lastUpdate: hub.lastUpdate, now, onOpen: setView };
   if (view.name === 'home') return <Home {...props} />;
+  if (view.name === 'about') return <AboutScreen {...props} />;
   // A day left open at midnight may no longer be one of the week's.
   const days = daysFrom(localDate(now, hub.state.settings.timeZone));
   return view.name === 'day' && days.includes(view.date) ? (

@@ -135,7 +135,7 @@ export function Home({ state, lastUpdate, now, onOpen }: ScreenProps) {
     notice = { icon: 'calendar', text: `Calendar ${unavailable ? 'unavailable' : 'out of date'}` };
   }
   return (
-    <Screen name="home" onOpen={onOpen} notice={notice} credit={view !== null}>
+    <Screen name="home" onOpen={onOpen} notice={notice}>
       <div className={styles.home}>
         <Clock now={now} settings={settings} />
         <Weather view={view} settings={settings} />

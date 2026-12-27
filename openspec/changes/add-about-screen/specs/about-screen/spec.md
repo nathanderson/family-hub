@@ -76,11 +76,12 @@ The About screen SHALL render all text at 24 CSS pixels or larger and fit withou
 - **THEN** everything on it is fully visible without overlap or scrolling
 
 ### Requirement: Hidden picture
-The About screen SHALL include a small character with no visible explanation. Touching it SHALL show the picture sharply, whole and undistorted, at the largest size that fits the display.
+The About screen SHALL include a small character with no visible explanation. Touching it SHALL fill the whole display with the picture on a white background, sharp, whole and undistorted.
 
 #### Scenario: Found
 - **WHEN** someone touches the character
-- **THEN** the picture fills the width of the portrait display, above everything else
+- **THEN** white covers the whole display, including the navigation bar
+- **AND** the character is scaled up to nearly the display's full width
 
 #### Scenario: Closed
 - **WHEN** the picture is open and someone touches anywhere

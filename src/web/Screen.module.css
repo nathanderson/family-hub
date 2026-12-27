@@ -34,6 +34,7 @@
 }
 
 .noticeIcon,
+.infoIcon,
 .navigationIcon {
   flex-shrink: 0;
   fill: none;
@@ -48,12 +49,32 @@
   stroke-width: 3.5;
 }
 
-/* Beside the longest notice, this takes two lines. */
-.credit {
-  margin-left: auto;
-  font: var(--text-credit);
+/* The margin lines the icon up with the content above, not the space around it. */
+.info {
+  flex-shrink: 0;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: 0 -16px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
   color: var(--ink-muted);
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.info:active {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.infoIcon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke: currentColor;
+  stroke-width: 3;
 }
 
 .navigation {

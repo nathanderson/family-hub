@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { HubState } from '../shared/api.ts';
 import { App } from './App.tsx';
 import { rowsThatFit } from './Home.tsx';
+import { CODE_ADDRESS, CODE_QR } from './project-address.ts';
 import { busyEvents, minutes, NOW, sampleCalendars, sampleState, sampleWeather } from './test-data.ts';
 
 let state: HubState;
@@ -43,7 +44,7 @@ const open = (name: string) => fireEvent.click(screen.getByRole('button', { name
 const current = () => screen.getByRole('button', { current: 'page' }).textContent;
 const events = () => screen.getAllByRole('listitem').map((event) => event.textContent);
 
-test('shows the time, date, weather, outlook, events and credit', async () => {
+test('shows the time, date, weather, outlook and events', async () => {
   await show();
   expect(screen.getByText('10:42')).toBeTruthy();
   expect(screen.getByText('AM', { ignore: '[aria-hidden] *' })).toBeTruthy();
@@ -59,7 +60,7 @@ test('shows the time, date, weather, outlook, events and credit', async () => {
     '10:00 PMFlight to DenverFamily · Terminal B',
   ]);
   expect(screen.queryByRole('button', { name: /more today/ })).toBeNull();
-  expect(screen.getByText(/Open-Meteo\.com/).closest('a')).toBeNull();
+  expect(screen.queryByText(/Open-Meteo/)).toBeNull();
   expect(screen.queryByText(/Updated/)).toBeNull();
 });
 
@@ -113,7 +114,8 @@ test.each([
   expect(screen.getByText('Weather unavailable')).toBeTruthy();
   expect(screen.getByText('10:42')).toBeTruthy();
   expect(screen.queryByTestId('temperature')).toBeNull();
-  expect(screen.queryByText(/Open-Meteo/)).toBeNull();
+  open('About Family Hub');
+  expect(screen.getByText('Weather data by Open-Meteo.com')).toBeTruthy();
 });
 
 test('follows changed settings', async () => {
@@ -226,7 +228,6 @@ test('opens Our Week with seven days, their forecasts and events', async () => {
     'Thu 3144°30°Nothing planned',
   ]);
   expect(screen.getAllByRole('img', { name: 'Rain' })).toHaveLength(1);
-  expect(screen.getByText(/Open-Meteo/)).toBeTruthy();
   open('Home');
   expect(screen.getByText('10:42')).toBeTruthy();
 });
@@ -314,7 +315,6 @@ test('shows days and events without a forecast when there is no weather', async 
   open('Our Week');
   expect(events()).toHaveLength(7);
   expect(screen.queryByText(/°/, { ignore: '[aria-hidden] *' })).toBeNull();
-  expect(screen.queryByText(/Open-Meteo/)).toBeNull();
 });
 
 test('counts the events that do not fit, and opens the calendar from the count', async () => {
@@ -383,4 +383,62 @@ test('puts off a reload until nobody is using the display', async () => {
   expect(reload).not.toHaveBeenCalled();
   await pass(minutes(2));
   expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test('opens About from every screen, and leaves it by the navigation bar', async () => {
+  await show();
+  const visit = (destination: string) => {
+    open('About Family Hub');
+    expect(screen.getByRole('heading', { name: 'About Family Hub' })).toBeTruthy();
+    expect(screen.queryByRole('button', { current: 'page' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About Family Hub' })).toBeNull();
+    open(destination);
+    expect(current()).toBe(destination);
+  };
+  visit('Our Week');
+  visit('Our Week');
+  open('Open Saturday, Dec 26');
+  visit('Home');
+});
+
+test('gives credits, licenses, the developer and the code, with nothing to follow', async () => {
+  await show();
+  open('About Family Hub');
+  for (const text of [
+    'Nathan Anderson',
+    'Weather data by Open-Meteo.com',
+    'Temperatures are rounded and conditions are grouped.',
+    'Creative Commons Attribution 4.0 license',
+    'React',
+    /MIT license/,
+    'GNU General Public License v3',
+    'github.com/nathanderson/family-hub',
+  ]) {
+    expect(screen.getByText(text)).toBeTruthy();
+  }
+  expect(CODE_QR.address).toBe(CODE_ADDRESS);
+  expect(document.querySelector('a')).toBeNull();
+  expect(document.body.textContent).not.toContain('@');
+});
+
+test('opens the hidden picture, and closes it with a touch', async () => {
+  await show();
+  open('About Family Hub');
+  expect(screen.queryByTestId('picture')).toBeNull();
+  open('Open the picture');
+  expect(screen.getByTestId('picture')).toBeTruthy();
+  open('Close the picture');
+  expect(screen.queryByTestId('picture')).toBeNull();
+  expect(screen.getByRole('heading', { name: 'About Family Hub' })).toBeTruthy();
+});
+
+test.each([false, true])('returns home from About after 2 minutes, picture open: %s', async (picture) => {
+  await show();
+  open('About Family Hub');
+  if (picture) open('Open the picture');
+  fireEvent.pointerDown(document.body);
+  await pass(minutes(2));
+  expect(current()).toBe('Home');
+  open('About Family Hub');
+  expect(screen.queryByTestId('picture')).toBeNull();
 });

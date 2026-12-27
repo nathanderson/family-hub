@@ -70,15 +70,15 @@ The owner's image is a 359 x 341 JPEG, about a third of the display's width. Enl
 </svg>
 ```
 
-One component draws it at both sizes. The small one is drawn in `--ink-muted` without the white background, so it passes for decoration. The large one keeps the original's black on white.
+One component draws it at both sizes. The small one is drawn in `--ink-muted` without the white background, so it passes for decoration. The large one is black on white like the original, and is cropped to `67 -2 234 337`, because the original's empty margins would keep the character small. The `rect` is not needed, since the button behind it is white.
 
 ### The large picture is one button
 
-The open picture is a single button that covers the whole display, including the navigation bar, with the picture centered on `--ground` at full width. Touching anywhere closes it. Whether it is open is state inside the About screen, so the idle return closes it as well.
+The open picture is a single button that covers the whole display, including the navigation bar, in white from edge to edge, with the picture centered and scaled to the full width. The portrait display is taller than the picture, so white fills the rest; stretching would distort it. Touching anywhere closes it. Whether it is open is state inside the About screen, so the idle return closes it as well.
 
 ## Risks / Trade-offs
 
 - [The credit's place does not follow Open-Meteo's wording, and others who run this public code inherit that] → Accepted by the owner. The decision is recorded here and is small to reverse.
 - [The repository moves and the QR code goes stale] → The address is also shown as text, and GitHub redirects renamed repositories. A test compares the text with the address the code was made from.
-- [The large white picture is bright in a dark room] → It shows only when touched, and for 2 minutes at most.
+- [The white screen is bright in a dark room] → It shows only when touched, and for 2 minutes at most.
 - [`add-chores` adds a destination and edits the same files] → Both changes are small there. Whichever comes second adapts to the first.

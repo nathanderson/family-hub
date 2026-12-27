@@ -10,6 +10,8 @@ export default defineConfig({
     target: 'chrome124',
     outDir: '../../dist',
     emptyOutDir: true,
+    // Notices of the libraries in the bundle. The hub serves only what is in `assets`.
+    license: { fileName: 'assets/licenses.md' },
   },
   server: {
     proxy: { '/api': `http://127.0.0.1:${DEV_PORT}` },

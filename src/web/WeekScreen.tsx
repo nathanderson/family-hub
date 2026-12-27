@@ -105,7 +105,6 @@ export function WeekScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
       name="week"
       onOpen={onOpen}
       notice={connectionNotice(lastUpdate, now, settings)}
-      credit={view !== null}
     >
       <div className={styles.screen}>
         {old.length > 0 && <Problems old={old} today={today} settings={settings} />}

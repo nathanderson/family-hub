@@ -18,7 +18,6 @@ export function DayScreen({ state, lastUpdate, now, onOpen, date }: ScreenProps 
       name="week"
       onOpen={onOpen}
       notice={connectionNotice(lastUpdate, now, settings)}
-      credit={view !== null}
     >
       <div className={styles.screen}>
         <button type="button" className={styles.back} onClick={() => onOpen({ name: 'week' })}>

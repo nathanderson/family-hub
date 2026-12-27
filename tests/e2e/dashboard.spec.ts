@@ -167,6 +167,7 @@ const widest = {
 const WIDEST_NOW = Date.parse('2026-09-30T16:48:00Z');
 
 const openWeek = (page: Page) => page.getByRole('button', { name: 'Our Week', exact: true }).tap();
+const openAbout = (page: Page) => page.getByRole('button', { name: 'About Family Hub' }).tap();
 const rowsIn = (page: Page, day: RegExp) => page.getByRole('region', { name: day }).getByRole('listitem');
 
 /** Every day whole, none over another, and all of them above the footer. */
@@ -349,11 +350,56 @@ for (const height of [1920, 1800]) {
             expect(box.y + box.height).toBeLessThanOrEqual(height);
           }
         };
-        await check(3);
+        await check(4);
         await openWeek(page);
-        await check(9);
+        await check(10);
         await page.getByRole('button', { name: 'Open Today' }).tap();
+        await check(4);
+        await openAbout(page);
         await check(3);
+      });
+
+      test('fits the About screen, with and without a notice', async ({ page }) => {
+        await open(page, widest, WIDEST_NOW);
+        await openAbout(page);
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        await page.getByRole('navigation').getByRole('button', { name: 'Home' }).tap();
+        await page.route('/api/state', (route) => route.abort());
+        await pass(page, minutes(6));
+        await openAbout(page);
+        await expect(page.getByText('Not updating since')).toBeVisible();
+        await expectToFit(page);
+      });
+
+      test('fills the display with the hidden picture, whole', async ({ page }) => {
+        await open(page);
+        await openAbout(page);
+        await page.getByRole('button', { name: 'Open the picture' }).tap();
+        const picture = page.getByTestId('picture');
+        expect(await picture.boundingBox()).toEqual({ x: 0, y: 0, width: 1080, height });
+        await expect(picture).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        const lines = await picture.locator('path').evaluateAll((paths) =>
+          paths.map((path) => {
+            const { left, top, right, bottom } = path.getBoundingClientRect();
+            return { left, top, right, bottom };
+          }),
+        );
+        const left = Math.min(...lines.map((line) => line.left));
+        const right = Math.max(...lines.map((line) => line.right));
+        const top = Math.min(...lines.map((line) => line.top));
+        const bottom = Math.max(...lines.map((line) => line.bottom));
+        // The lines are up to 120 px thick, and half of that is outside these.
+        expect(left).toBeGreaterThanOrEqual(60);
+        expect(right).toBeLessThanOrEqual(1020);
+        expect(top).toBeGreaterThanOrEqual(60);
+        expect(bottom).toBeLessThanOrEqual(height - 60);
+        expect(right - left).toBeGreaterThan(800);
+        expect((bottom - top) / (right - left)).toBeCloseTo((319 - 27) / (273 - 83), 1);
+        // It covers the navigation bar too, so touching there closes it and goes nowhere.
+        await page.touchscreen.tap(270, height - 60);
+        await expect(page.getByTestId('picture')).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'About Family Hub' })).toBeVisible();
       });
     });
   }
@@ -363,7 +409,7 @@ test('is legible from a distance, and up close on Our Week', async ({ page }) =>
   await open(page, widest, WIDEST_NOW);
   const check = async (smallest: number) => {
     for (const { name, size } of await measure(page)) {
-      const minimum = /^\d+:\d\d$/.test(name) ? 160 : name.includes('Open-Meteo.com') ? 20 : smallest;
+      const minimum = /^\d+:\d\d$/.test(name) ? 160 : smallest;
       expect(size, name).toBeGreaterThanOrEqual(minimum);
     }
   };
@@ -376,6 +422,8 @@ test('is legible from a distance, and up close on Our Week', async ({ page }) =>
   await check(24);
   await page.getByRole('button', { name: 'Open Today' }).tap();
   await check(32);
+  await openAbout(page);
+  await check(24);
 });
 
 test('keeps the clock one size when its hour gains a digit', async ({ page }) => {
@@ -411,9 +459,7 @@ test('moves nothing when the connection notice appears and goes', async ({ page 
   const during = await positions();
   // The notice brings its own icon, and nothing else.
   expect(during).toHaveLength(before.length + 1);
-  // The credit moves aside, onto two lines.
-  const others = before.filter(({ name }) => !name.includes('Open-Meteo'));
-  expect(during).toEqual(expect.arrayContaining(others));
+  expect(during).toEqual(expect.arrayContaining(before));
 
   await page.unroute('/api/state');
   await pass(page, minutes(1));
@@ -421,14 +467,25 @@ test('moves nothing when the connection notice appears and goes', async ({ page 
   expect(await positions()).toEqual(before);
 });
 
-test('stays on the dashboard when the credit is touched', async ({ page }) => {
+test('stays on About when its addresses are touched', async ({ page }) => {
   await open(page);
   const address = page.url();
-  await page.getByText('Open-Meteo.com').tap();
-  await openWeek(page);
-  await page.getByText('Open-Meteo.com').tap();
-  await expect(page.getByRole('region')).toHaveCount(7);
+  await openAbout(page);
+  for (const text of ['Open-Meteo.com', 'creativecommons.org', 'github.com']) {
+    await page.getByText(text).tap();
+  }
+  await page.getByRole('img', { name: /QR code/ }).tap();
+  await expect(page.getByRole('heading', { name: 'About Family Hub' })).toBeVisible();
   expect(page.url()).toBe(address);
+});
+
+test('serves the notices of the libraries in the display', async ({ request }) => {
+  const response = await request.get('/assets/licenses.md');
+  expect(response.ok()).toBe(true);
+  const text = await response.text();
+  for (const name of ['react', 'react-dom', 'scheduler']) expect(text).toMatch(new RegExp(`^## ${name} `, 'm'));
+  expect(text).toContain('Copyright (c) Meta Platforms, Inc. and affiliates.');
+  expect(text).toContain('Permission is hereby granted, free of charge');
 });
 
 test('loads nothing from outside the hub', async ({ page, baseURL }) => {
