@@ -2,10 +2,11 @@
 
 ## Context
 
-See proposal.md for motivation. This change assumes two others are in place:
+See proposal.md for motivation. This change assumes three others are in place:
 
-- `add-family-calendar` provides the navigation bar, the return to Home, the space on the home screen and six named colors.
+- `add-family-calendar` provides the navigation bar, the return to Home and the space on the home screen.
 - `add-meal-plan` provides the SQLite store with versioned upgrades, the checks on requests that change data, the phone page at `/manage` with its address, and changes that show at once and revert when they fail.
+- `add-family-members` provides people with their names and colors, and the sections of the phone page.
 
 The display polls `GET /api/state` every 30 seconds and applies date rules itself.
 
@@ -24,10 +25,9 @@ The display polls `GET /api/state` every 30 seconds and applies date rules itsel
 
 ### Data
 
-A schema upgrade adds three tables beside meals and dinners:
+A schema upgrade adds two tables. `person` already exists:
 
 ```
-person      id, name, color
 chore       id, name, person_id?, part_of_day?, schedule (JSON), carry_over, starts_on
 completion  chore_id, due_on, completed_at      primary key (chore_id, due_on)
 ```
@@ -43,7 +43,7 @@ A schedule is one of:
 
 `starts_on` anchors "every 2 weeks" and moves to today when the schedule changes, which is what clears overdue days. For schedules of every 2 weeks or more, the page asks for the first date.
 
-Removing a chore removes its completions. Removing a person clears `person_id` on their chores.
+Removing a chore removes its completions. Removing a person clears `person_id` on their chores, in the transaction that removes the person, so those chores are for anyone.
 
 ### The hub works out what is due
 
@@ -55,7 +55,7 @@ Pure functions take a schedule, a start date, the completions and a date, and an
 chores: { date, manageable: boolean, items: [{ id, dueOn, name, person?, partOfDay?, overdueSince?, done }] }
 ```
 
-`manageable` is false until a chore exists, which separates "none set up" from "none today". `person` holds a name and color.
+`manageable` is false until a chore exists, which separates "none set up" from "none today". `person` is the id of one of the people that `/api/state` already lists.
 
 The display compares `date` with its own date. When they differ, as after midnight during an outage, it shows that chores are unavailable instead of yesterday's list.
 
@@ -71,11 +71,11 @@ For a chore that carries over, the row's `dueOn` is the latest due date up to to
 
 The display shows the change at once and reverts it on failure, in the same way as choosing a dinner.
 
-### The phone page gains sections
+### The phone page gains a section
 
-Meals, Chores and People become sections with a row of links between them. The open section is kept in the address after `#`, so that a phone's back button and bookmarks work.
+Chores joins the row of sections that `add-family-members` introduced.
 
-`GET /api/manage` also returns chores and people. `POST`, `PUT` and `DELETE` work on `/api/people` and `/api/chores` as they do on `/api/meals`, with the same shared validation and the same checks on where a request comes from.
+`GET /api/manage` also returns chores. `POST`, `PUT` and `DELETE` work on `/api/chores` as they do on `/api/meals`, with the same shared validation and the same checks on where a request comes from.
 
 ## Risks / Trade-offs
 
@@ -86,6 +86,6 @@ Meals, Chores and People become sections with a row of links between them. The o
 ## Migration Plan
 
 1. Deploy. The hub adds the new tables to `data/hub.db` on first start.
-2. Open the phone page and add people and chores.
+2. Open the phone page and add chores.
 
 To roll back, restore the copy of `data/hub.db` made before updating, because the earlier version refuses data from a newer one. The setup guide's backup step covers making that copy.
