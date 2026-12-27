@@ -19,7 +19,7 @@ The system SHALL present the dashboard as a single screen that fits a 1080 x 192
 - **THEN** all content remains visible without overlap or scrolling
 
 ### Requirement: Legible at a distance
-The dashboard SHALL render the clock time at 160 CSS pixels or larger, the current temperature at 56 or larger, and all other dashboard information at 32 or larger. Only the weather attribution is exempt, and it SHALL be at least 20 CSS pixels.
+The dashboard SHALL render the clock time at 160 CSS pixels or larger, the current temperature at 56 or larger, and all other dashboard information at 32 or larger.
 
 #### Scenario: Text sizes on the frame
 - **WHEN** the dashboard is displayed in a 1080 x 1920 viewport
