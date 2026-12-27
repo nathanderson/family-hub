@@ -14,6 +14,7 @@ const timed = (title: string, start: string, end: string, calendar = 0): Calenda
   allDay: false,
   start: new Date(at(start)).toISOString(),
   end: new Date(at(end)).toISOString(),
+  people: [],
 });
 const allDay = (title: string, start: string, end: string): CalendarEvent => ({
   ...timed(title, '2026-12-25T00:00', '2026-12-25T00:00'),
@@ -118,7 +119,6 @@ test('drops events from today as they end, and moves on at midnight', () => {
 
 const calendar = (name: string, lastUpdated: number | null): Calendar => ({
   name,
-  color: 'teal',
   lastUpdated: lastUpdated === null ? null : new Date(lastUpdated).toISOString(),
 });
 

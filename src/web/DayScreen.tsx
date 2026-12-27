@@ -3,22 +3,31 @@ import { DinnerControl, dinnerOn } from './Dinner.tsx';
 import { columns, EventList, Quiet } from './Events.tsx';
 import { viewWeather } from './freshness.ts';
 import { localDate, shortDate, weekdayOf } from './local-time.ts';
-import { eventsOn, isCovered } from './schedule.ts';
-import { connectionNotice, Screen, type ScreenProps } from './Screen.tsx';
+import { PeopleLegend } from './People.tsx';
+import { eventsOf, eventsOn, isCovered } from './schedule.ts';
+import { connectionNotice, Screen, type WeekProps } from './Screen.tsx';
 import { DayWeather } from './Weather.tsx';
 
+interface Props extends WeekProps {
+  date: string;
+}
+
 /** Everything on one day of the week, with nothing cut off. */
-export function DayScreen({ state, lastUpdate, now, onOpen, date }: ScreenProps & { date: string }) {
-  const { settings, weather, calendars, events } = state;
+export function DayScreen({ state, lastUpdate, now, onOpen, person, onPerson, date }: Props) {
+  const { settings, weather, calendars, events, people } = state;
   const { timeZone } = settings;
   const view = viewWeather(weather, now, timeZone);
   const forecast = view?.days.find((day) => day.date === date);
-  const dayEvents = eventsOn(date, events, timeZone);
+  const dayEvents = eventsOn(date, person ? eventsOf(person, events) : events, timeZone);
+  const nothing = person ? `Nothing for ${person.name}` : 'Nothing planned';
   return (
     <Screen
       name="week"
       onOpen={onOpen}
       notice={connectionNotice(lastUpdate, now, settings)}
+      legend={
+        people.length > 0 && <PeopleLegend people={people} chosen={person} onChoose={onPerson} />
+      }
     >
       <div className={styles.screen}>
         <button type="button" className={styles.back} onClick={() => onOpen({ name: 'week' })}>
@@ -38,11 +47,15 @@ export function DayScreen({ state, lastUpdate, now, onOpen, date }: ScreenProps 
         />
         <div className={`${styles.events} ${columns}`} data-testid="events">
           {dayEvents.length > 0 ? (
-            <EventList events={dayEvents} calendars={calendars} settings={settings} size="whole" />
-          ) : (
-            <Quiet
-              title={isCovered(date, calendars, timeZone) ? 'Nothing planned' : 'No events to show'}
+            <EventList
+              events={dayEvents}
+              calendars={calendars}
+              people={people}
+              settings={settings}
+              size="whole"
             />
+          ) : (
+            <Quiet title={isCovered(date, calendars, timeZone) ? nothing : 'No events to show'} />
           )}
         </div>
       </div>

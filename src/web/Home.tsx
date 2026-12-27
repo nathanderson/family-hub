@@ -89,7 +89,7 @@ function useRowsThatFit(count: number) {
 }
 
 function Today({ state, now, onOpen }: Pick<ScreenProps, 'state' | 'now' | 'onOpen'>) {
-  const { settings, calendars, events } = state;
+  const { settings, calendars, events, people } = state;
   const left = eventsLeft(now, events, settings.timeZone);
   const { list, button, visible } = useRowsThatFit(left.length);
   const hidden = left.length - visible;
@@ -100,7 +100,12 @@ function Today({ state, now, onOpen }: Pick<ScreenProps, 'state' | 'now' | 'onOp
       <h2 id="today">Today</h2>
       <div ref={list} className={`${styles.events} ${columns}`}>
         {left.length > 0 ? (
-          <EventList events={left.slice(0, visible)} calendars={calendars} settings={settings} />
+          <EventList
+            events={left.slice(0, visible)}
+            calendars={calendars}
+            people={people}
+            settings={settings}
+          />
         ) : calendars.length === 0 ? (
           <NoCalendars />
         ) : (

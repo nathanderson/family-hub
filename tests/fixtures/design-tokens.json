@@ -70,42 +70,42 @@
         "value": {
           "dark": "#f06a45"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       },
       {
         "name": "lime",
         "value": {
           "dark": "#e9f2a4"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       },
       {
         "name": "green",
         "value": {
           "dark": "#62cf50"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       },
       {
         "name": "teal",
         "value": {
           "dark": "#8fd0d0"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       },
       {
         "name": "violet",
         "value": {
           "dark": "#a27dfa"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       },
       {
         "name": "pink",
         "value": {
           "dark": "#c584b0"
         },
-        "usage": "A calendar's color, chosen by name in the configuration. For its bar and its name beside an event, never for status."
+        "usage": "A family member's color, chosen on the phone page. No two people share one. For their bar and their name beside an event, never for status."
       }
     ]
   },

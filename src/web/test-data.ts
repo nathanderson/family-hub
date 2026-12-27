@@ -1,4 +1,4 @@
-import type { Calendar, CalendarEvent, HubState, Weather } from '../shared/api.ts';
+import type { Calendar, CalendarEvent, HubState, Person, Weather } from '../shared/api.ts';
 
 /** 10:42 AM on Friday, December 25 in New York, as on the designed screens. */
 export const NOW = Date.parse('2026-12-25T15:42:00Z');
@@ -24,6 +24,7 @@ export function sampleState(changes: Partial<HubState> = {}): HubState {
     weather: sampleWeather(),
     calendars: sampleCalendars(),
     events: sampleEvents(),
+    people: [],
     meals: [],
     dinners: [],
     manageUrl: 'http://family-hub.local:5173/manage',
@@ -34,10 +35,18 @@ export function sampleState(changes: Partial<HubState> = {}): HubState {
 export const sampleCalendars = (): Calendar[] => {
   const lastUpdated = new Date(NOW - minutes(3)).toISOString();
   return [
-    { name: 'Family', color: 'teal', lastUpdated },
-    { name: 'Soccer', color: 'lime', lastUpdated },
+    { name: 'Family', lastUpdated },
+    { name: 'Soccer', lastUpdated },
   ];
 };
+
+export const samplePeople = (): Person[] => [
+  { id: 1, name: 'Nathan', color: 'teal' },
+  { id: 2, name: 'Lindsey', color: 'coral' },
+  { id: 3, name: 'Reese', color: 'lime' },
+  { id: 4, name: 'Colby', color: 'green' },
+  { id: 5, name: 'Noa', color: 'violet' },
+];
 
 const timed = (calendar: number, title: string, start: string, end: string, place?: string) => ({
   id: `${title} ${start}`,
@@ -47,6 +56,7 @@ const timed = (calendar: number, title: string, start: string, end: string, plac
   allDay: false,
   start: new Date(`${start}-05:00`).toISOString(),
   end: new Date(`${end}-05:00`).toISOString(),
+  people: [],
 });
 
 export const sampleEvents = (): CalendarEvent[] => [
@@ -62,6 +72,10 @@ export const sampleEvents = (): CalendarEvent[] => [
   timed(1, 'Winter tournament', '2026-12-26T09:00', '2026-12-26T10:30', 'Field 2'),
   timed(1, 'Practice', '2026-12-28T16:00', '2026-12-28T17:00'),
 ];
+
+/** Gives events to people by title, such as `{ Practice: [3] }`. */
+export const withPeople = (events: CalendarEvent[], whose: Record<string, number[]>): CalendarEvent[] =>
+  events.map((event) => ({ ...event, people: whose[event.title] ?? [] }));
 
 /** More on Christmas Day, by default too many for Home and for Our Week. */
 export const busyEvents = (visits = 12): CalendarEvent[] => [

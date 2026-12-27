@@ -110,7 +110,11 @@ test('adds, renames and removes meals, in order', async () => {
     status: 404,
     body: { message: 'That meal is no longer in the list.' },
   });
-  expect((await app.inject('/api/manage')).json()).toEqual({ meals: (await state()).meals });
+  expect((await app.inject('/api/manage')).json()).toEqual({
+    meals: (await state()).meals,
+    people: [],
+    calendars: [],
+  });
 });
 
 test.each([

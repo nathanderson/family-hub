@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { HubState, Settings } from '../shared/api.ts';
+import type { HubState, Person, Settings } from '../shared/api.ts';
 import { isNotUpdating } from './freshness.ts';
 import { timeText } from './local-time.ts';
 import styles from './Screen.module.css';
@@ -20,6 +20,13 @@ export interface ScreenProps {
   lastUpdate: number;
   now: number;
   onOpen: (view: View) => void;
+}
+
+/** What Our Week and a day opened from it are given as well. */
+export interface WeekProps extends ScreenProps {
+  /** Whose events to show, or null for everyone's. */
+  person: Person | null;
+  onPerson: (id: Person['id'] | null) => void;
 }
 
 const calendarIcon = (
@@ -81,23 +88,30 @@ interface Props {
   name: Destination | 'about';
   onOpen: (view: View) => void;
   notice?: NoticeText | null | undefined;
+  /** Takes the place of a notice, which then goes on a line of its own. */
+  legend?: ReactNode;
   children: ReactNode;
 }
 
-/** The frame around every screen: its content, then a notice and the way to About, then navigation. */
-export function Screen({ name, onOpen, notice: usual, children }: Props) {
+/**
+ * The frame around every screen: its content, then a notice or a legend and the way to About, then
+ * navigation.
+ */
+export function Screen({ name, onOpen, notice: usual, legend, children }: Props) {
   const notSaved = useContext(NotSaved);
   const notice: typeof usual = notSaved ? { icon: 'disconnected', text: notSaved } : usual;
+  const noticeText = notice && (
+    <div className={styles.notice} role="status">
+      <Icon name={notice.icon} className={styles.noticeIcon} />
+      {notice.text}
+    </div>
+  );
   return (
     <div className={styles.screen}>
       <main className={styles.content}>{children}</main>
+      {legend && noticeText && <div className={styles.above}>{noticeText}</div>}
       <footer className={styles.footer}>
-        {notice && (
-          <div className={styles.notice} role="status">
-            <Icon name={notice.icon} className={styles.noticeIcon} />
-            {notice.text}
-          </div>
-        )}
+        {legend || noticeText}
         {name !== 'about' && (
           <button
             type="button"

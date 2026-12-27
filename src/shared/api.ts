@@ -38,13 +38,18 @@ export interface Weather {
   days: DayForecast[];
 }
 
-/** Names of colors in the design system. */
-export const CALENDAR_COLORS = ['coral', 'lime', 'green', 'teal', 'violet', 'pink'] as const;
-export type CalendarColor = (typeof CALENDAR_COLORS)[number];
+/** Names of colors in the design system. No two people have the same one. */
+export const PERSON_COLORS = ['coral', 'lime', 'green', 'teal', 'violet', 'pink'] as const;
+export type PersonColor = (typeof PERSON_COLORS)[number];
+
+export interface Person {
+  id: number;
+  name: string;
+  color: PersonColor;
+}
 
 export interface Calendar {
   name: string;
-  color: CalendarColor;
   /** When the hub last retrieved this, as an ISO 8601 time, or null if it has not yet. */
   lastUpdated: string | null;
 }
@@ -66,6 +71,8 @@ export interface CalendarEvent {
    */
   start: string;
   end: string;
+  /** Whose it is, in the order of the list of people. */
+  people: Person['id'][];
 }
 
 export interface Meal {
@@ -86,6 +93,8 @@ export interface HubState {
   weather: Weather | null;
   calendars: Calendar[];
   events: CalendarEvent[];
+  /** In the order they were added. */
+  people: Person[];
   /** The meals to choose from, in alphabetical order. */
   meals: Meal[];
   /** Those planned for the same days that events cover. */
@@ -97,13 +106,17 @@ export interface HubState {
 /** What the phone page manages. */
 export interface ManageState {
   meals: Meal[];
+  /** In the order they were added. */
+  people: Person[];
+  /** Those in the configuration, each with the person it is linked to. */
+  calendars: { name: string; personId: number | null }[];
 }
 
 /** Why the hub did not do as asked, in words for the person who asked. */
 export interface Refusal {
   message: string;
   /** The entry to correct, if that is the reason. */
-  field?: 'name';
+  field?: 'name' | 'color';
 }
 
 export interface Health {

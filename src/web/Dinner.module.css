@@ -24,6 +24,17 @@
   color: var(--ink-muted);
 }
 
+/* As wide as events' times, so that a week without events keeps its columns. */
+.rowLabel::after {
+  content: 'to 10:00 PM';
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font: var(--text-label-near);
+  white-space: nowrap;
+}
+
 /* Wider than its column, and centered in it. */
 .row .icon {
   width: 36px;
