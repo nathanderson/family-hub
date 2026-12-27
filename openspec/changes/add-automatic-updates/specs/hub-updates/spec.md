@@ -63,6 +63,10 @@ When a new version cannot be prepared or does not run properly, the hub SHALL go
 - **THEN** the previous version is put back and running
 - **AND** the log says which version failed
 
+#### Scenario: Cause was on the home computer
+- **WHEN** a version failed because of the configuration, and the owner corrects it and asks for another try
+- **THEN** the same version is installed as usual
+
 #### Scenario: Fix merged
 - **WHEN** another version is merged after a failed one
 - **THEN** it is installed as usual

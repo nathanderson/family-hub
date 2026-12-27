@@ -58,6 +58,12 @@ The updater checks the commit out in a Git worktree at `build/next`, and runs `n
 
 Commands have time limits. A failure here records the commit as failed, except when the network was the cause, which is tried again.
 
+### Trying a failed version again
+
+A version can fail because of the mini and not its code. `add-family-members`, for example, refuses to start while two calendars have the same name. Once `config.json` is corrected, `node scripts/update.ts --retry` forgets the failed commit, and the next run installs it. The log gives the hub's own reason for not starting and names this command.
+
+*Alternative:* trying again whenever `config.json` changes would need no command, but any edit would then restart the hub into a version known to fail.
+
 ### Changing over
 
 1. Copy `data/hub.db` to `data/backups` with SQLite's own backup, keeping the last five.
@@ -67,7 +73,7 @@ Commands have time limits. A failure here records the commit as failed, except w
 
 The updater runs as the same account as the hub, so it can stop it without `sudo`. It gets the process ID from `launchctl print`, which anyone may read, and checks the label, so it cannot stop another program.
 
-If step 4 fails, the previous files and commit are put back and the hub is restarted. When the data's `user_version` is now higher than the copy's, the copy is put back too. The older hub cannot open the newer file, so nothing has it open. Meals entered in that minute are lost, and the replaced file is kept beside the backups.
+If step 4 fails, the previous files and commit are put back and the hub is restarted. When the data's `user_version` is now higher than the copy's, the copy is put back too. The older hub cannot open the newer file, so nothing has it open. Anything entered in that minute is lost, and the replaced file is kept beside the backups.
 
 An update that is interrupted, for example by a power cut, leaves a marker. The next run finishes going back before it does anything else.
 
@@ -92,6 +98,7 @@ The updater's decisions are functions of its inputs and are unit tested. The who
 - [Whoever can merge to `main` can run code on the mini] → That is the purpose. The rule on `main`, and two-factor sign-in on the owner's GitHub account, protect it.
 - [A compromised package runs as the owner's account when the hub is built or run] → Versions are locked and install scripts skipped. Pull requests that change `package-lock.json` deserve a look.
 - [The updater breaks itself] → Its tests are part of the checks. The manual steps stay in the guide.
+- [A version needs a change in `config.json` that was not made] → The hub refuses to start, so the previous version comes back. Correct the file and retry. Settings the previous version needs, such as calendar colors, stay in the file until the new one has proved itself.
 - [A version starts but works badly] → Merge a revert, which installs like any change, or go back by hand, which pauses updates.
 - [A failed installation shows only in the mini's log] → GitHub emails about failed checks, which are the likelier failure. The health check shows what is running.
 - [GitHub's API limit is shared by everything at home] → A refusal is treated like no answer, and tried again.
@@ -99,8 +106,8 @@ The updater's decisions are functions of its inputs and are unit tested. The who
 
 ## Migration Plan
 
-1. Merge `add-hub-dashboard`, which now holds this work too, into `main` through a pull request.
-2. On the mini, switch to `main`, pull, `npm ci`, and build by hand one last time. Install both services.
+1. Merge this change into `main` through a pull request.
+2. On the mini, switch to `main` if it was set up from another branch, pull, `npm ci`, and build by hand one last time. Install both services.
 3. Add the rule on `main`.
 4. Merge a small change and watch it arrive.
 
