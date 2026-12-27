@@ -6,16 +6,12 @@ Lets the family set up chores and the people who do them from a phone, without t
 
 ## ADDED Requirements
 
-### Requirement: Phone page
-The hub SHALL serve a page for managing chores and people, usable on a phone on the home network without a sign-in.
+### Requirement: Sections of the phone page
+The phone page SHALL have sections for meals, chores and people, each reachable from the others with one touch.
 
-#### Scenario: Open on a phone
-- **WHEN** someone opens the page on a phone 360 CSS pixels wide
-- **THEN** every function is usable without zooming or scrolling sideways
-
-#### Scenario: Not on the wall
-- **WHEN** someone uses the wall display
-- **THEN** nothing on it leads to the management page
+#### Scenario: Move between sections
+- **WHEN** someone is looking at meals and touches Chores
+- **THEN** the chores are shown
 
 ### Requirement: Adding and changing chores
 The page SHALL let someone add a chore and change its name, person, schedule, part of the day and what happens when it is missed.
@@ -57,14 +53,3 @@ The hub SHALL reject invalid chores and people, and the page SHALL say what to c
 #### Scenario: No weekday chosen
 - **WHEN** someone saves a weekly chore without choosing a weekday
 - **THEN** nothing is saved and the page points to the weekdays
-
-#### Scenario: Hub unreachable
-- **WHEN** someone saves and the hub cannot be reached
-- **THEN** the page says it was not saved and keeps the entries
-
-### Requirement: Changes only from the hub's own pages
-The hub SHALL refuse requests to change data that come from other websites.
-
-#### Scenario: Another website
-- **WHEN** a website open on a device in the home sends the hub a request to change a chore
-- **THEN** the hub refuses it and nothing changes

@@ -2,20 +2,19 @@
 
 ## Context
 
-See proposal.md for motivation. This change assumes `add-family-calendar` is in place, which provides the navigation bar, the return to Home, the space on the home screen and six named colors.
+See proposal.md for motivation. This change assumes two others are in place:
 
-What matters in the existing code:
+- `add-family-calendar` provides the navigation bar, the return to Home, the space on the home screen and six named colors.
+- `add-meal-plan` provides the SQLite store with versioned upgrades, the checks on requests that change data, the phone page at `/manage` with its address, and changes that show at once and revert when they fail.
 
-- The hub only reads and serves data. It stores nothing and has no endpoint that changes anything.
-- The display polls `GET /api/state` every 30 seconds and applies date rules itself.
-- `src/server/app.ts` serves one page at `/` and hashed files under `/assets/`. The version that triggers reloads on the frame is a hash of that page.
+The display polls `GET /api/state` every 30 seconds and applies date rules itself.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Due dates computed in one tested place.
-- A phone page that is quick to use and small to maintain.
+- Chores that are quick to set up on the phone page.
 
 **Non-Goals:**
 
@@ -23,13 +22,9 @@ What matters in the existing code:
 
 ## Decisions
 
-### SQLite built into Node.js
-
-Chores live in `data/hub.db`, opened with `node:sqlite` in WAL mode. Git ignores the folder. The module needs no flag in Node 24 and 26 but is still labeled a release candidate, so all use of it stays in one file. `PRAGMA user_version` tracks the schema, and each upgrade runs in a transaction at startup.
-
-*Alternatives:* `better-sqlite3` is mature but compiles native code on each Node upgrade, which is a likely way for an unattended Mac to break. A JSON file needs hand-written protection against partial writes.
-
 ### Data
+
+A schema upgrade adds three tables beside meals and dinners:
 
 ```
 person      id, name, color
@@ -74,36 +69,23 @@ For a chore that carries over, the row's `dueOn` is the latest due date up to to
 
 `PUT /api/chores/:id/completions/:date` marks a chore done and `DELETE` undoes it. Both can be repeated safely, and a touch just before midnight counts for the day that was on screen. The hub accepts only dates it currently lists for that chore.
 
-The display shows the change at once, then confirms it with the response, which is the new state. If the request fails or takes 10 seconds, it reverts and shows a message. A poll that began before the touch is ignored, so it cannot flip the chore back.
+The display shows the change at once and reverts it on failure, in the same way as choosing a dinner.
 
-### The phone page is a second build entry
+### The phone page gains sections
 
-Vite builds `manage.html` beside `index.html`, sharing types, tokens and the date functions. The hub serves it at `/manage`. The frame's bundle does not grow, and a change to the phone page alone does not reload the frame.
+Meals, Chores and People become sections with a row of links between them. The open section is kept in the address after `#`, so that a phone's back button and bookmarks work.
 
-It uses plain React and native form controls. Colors come from the same tokens, but its sizes suit a phone: 16 px text and larger, so iOS does not zoom in on fields, and controls at least 44 px high.
-
-The management API is `GET /api/manage` for everything the page needs, and `POST`, `PUT` and `DELETE` on `/api/people` and `/api/chores`. The hub validates every request with the same functions the page uses for its messages.
-
-### Protecting changes without a sign-in
-
-Anyone on the home network can manage chores, by choice. Other websites must not be able to, using a browser at home. Every request that changes data must:
-
-- have an `Origin` header matching the address it was sent to, which browsers set and pages cannot forge
-- be addressed to an IP address, `localhost` or a `.local` name, which stops a website that points its own domain at the hub
-
-*Alternative:* a shared PIN would also keep out visitors on the Wi-Fi, at the cost of one more thing to remember. It can be added later without changing the rest.
+`GET /api/manage` also returns chores and people. `POST`, `PUT` and `DELETE` work on `/api/people` and `/api/chores` as they do on `/api/meals`, with the same shared validation and the same checks on where a request comes from.
 
 ## Risks / Trade-offs
 
 - [Children or guests on the Wi-Fi can change chores] → Accepted for a household list. The setup guide suggests a guest network.
-- [`node:sqlite` may still change] → One file uses it, `package-lock.json` does not pin Node, and the setup guide already covers restarting after an upgrade. The tests run against the installed version.
-- [Lost data if the Mac's disk fails] → The setup guide covers Time Machine and a one-line manual copy using SQLite's own backup, which is safe while the hub runs.
 - [Accidental touches when people pass or clean the screen] → Touching again undoes it.
 - [The home screen becomes crowded with both events and chores] → Each list shows what fits with a count of the rest. The design work comes first and includes a busy day.
 
 ## Migration Plan
 
-1. Deploy. The hub creates `data/hub.db` on first start.
-2. Open `/manage` on a phone and add people and chores.
+1. Deploy. The hub adds the new tables to `data/hub.db` on first start.
+2. Open the phone page and add people and chores.
 
-To roll back, check out the earlier version. It ignores `data/hub.db`, and the chores are there again after updating.
+To roll back, restore the copy of `data/hub.db` made before updating, because the earlier version refuses data from a newer one. The setup guide's backup step covers making that copy.

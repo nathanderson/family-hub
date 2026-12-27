@@ -114,14 +114,3 @@ The display SHALL move to the new day's chores at midnight in the household's ti
 #### Scenario: Midnight while the hub is unreachable
 - **WHEN** midnight passes and the display cannot reach the hub
 - **THEN** the display does not present the previous day's chores as today's
-
-### Requirement: Kept data
-The hub SHALL keep chores, people and completions through restarts, crashes and updates.
-
-#### Scenario: Restart after a check-off
-- **WHEN** a chore is checked off and the hub then stops unexpectedly
-- **THEN** the chore is still done after the hub restarts
-
-#### Scenario: Storage cannot be opened
-- **WHEN** the hub cannot read its stored data
-- **THEN** it exits with a message naming the file, and does not replace it with an empty one
