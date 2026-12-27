@@ -108,7 +108,16 @@ The Our Week screen SHALL show seven days on one screen without scrolling, start
 
 #### Scenario: Day without events
 - **WHEN** one of the seven days has no events
+- **AND** no dinner is planned for it
 - **THEN** the day still appears, with a note that nothing is planned
+
+#### Scenario: Day with only a dinner
+- **WHEN** a day has a dinner and no events
+- **THEN** the day shows its dinner without a note that nothing is planned
+
+#### Scenario: Day with only a dinner while a calendar is unavailable
+- **WHEN** a day has a dinner and no events, but events could be missing because a calendar is unavailable
+- **THEN** the day shows its dinner with a note that there are no events to show
 
 #### Scenario: Usual week
 - **WHEN** there is room for every event's details

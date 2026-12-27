@@ -2,7 +2,7 @@
 
 ## 1. Design and network check
 
-- [ ] 1.1 Open the running hub on a phone over Wi-Fi, by the Mac's `.local` name and by its IP address (needs the owner); verify the home screen appears, and if not, find the cause and record the fix in `docs/setup.md` before starting group 5
+- [x] 1.1 Open the running hub on a phone over Wi-Fi, by the Mac's `.local` name and by its IP address (needs the owner); verify the home screen appears, and if not, find the cause and record the fix in `docs/setup.md` before starting group 5
 - [x] 1.2 Add to the design system: a dinner row, a dinner control, a meal to choose (usual and current), a message that a change was not saved, and phone form controls; verify contrast is at least 4.5:1 for text, the current meal is marked by more than color, and display controls are at least 72 px high
 - [x] 1.3 Design Our Week with dinners (usual, busy, only a dinner), an opened day (with and without a dinner, not saved), choosing (usual, long list, no meals) and the phone page (list, adding, renaming, removing, errors); verify they fit at 100% and 130% text, and that the owner has approved them
 
@@ -37,7 +37,7 @@
 ## 6. Integration checks
 
 - [x] 6.1 Run `npm run check` with outside network access blocked; verify everything passes
-- [ ] 6.2 Add the family's meals from a phone and plan a real week on the frame (needs the owner); verify choosing by touch and reading Our Week work as expected
+- [x] 6.2 Add the family's meals from a phone and plan a real week on the frame (needs the owner); verify choosing by touch and reading Our Week work as expected
 
 ## Workflow follow-up
 
