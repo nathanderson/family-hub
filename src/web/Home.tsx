@@ -1,11 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { Settings } from '../shared/api.ts';
+import type { ListedChore, Settings } from '../shared/api.ts';
+import {
+  ChoreRow,
+  choresToday,
+  hasDetail,
+  MoreButton,
+  Progress,
+  SampleRows,
+  useHomeOrder,
+  type ChoresProps,
+} from './Chores.tsx';
 import { columns, EventList, NoCalendars, Quiet } from './Events.tsx';
 import { viewWeather } from './freshness.ts';
 import styles from './Home.module.css';
 import { clockTime, dateText, localDate } from './local-time.ts';
 import { eventsLeft, isCovered, outOfDate } from './schedule.ts';
-import { connectionNotice, Screen, type ScreenProps } from './Screen.tsx';
+import { connectionNotice, Screen } from './Screen.tsx';
 import { Weather } from './Weather.tsx';
 
 /**
@@ -52,84 +62,141 @@ function Clock({ now, settings }: { now: number; settings: Settings }) {
   );
 }
 
-/** How many of a number of rows fit, leaving room for a button when that is not all of them. */
-export function rowsThatFit(
-  count: number,
-  { space, row, button, gap }: { space: number; row: number; button: number; gap: number },
-): number {
-  if (count * (row + gap) - gap <= space) return count;
-  return Math.max(1, Math.floor((space - button) / (row + gap)));
+interface Rows {
+  heights: number[];
+  gap: number;
 }
 
-/** Measures the list, because Android's font size setting changes how tall its rows are. */
-function useRowsThatFit(count: number) {
-  const list = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const [visible, setVisible] = useState(count);
+const heightOf = ({ heights, gap }: Rows) =>
+  heights.reduce((sum, height) => sum + height + gap, heights.length > 0 ? -gap : 0);
+
+/** How many rows fit in a space, and at least one. */
+function rowsThatFit({ heights, gap }: Rows, space: number): number {
+  let count = heights.length;
+  while (count > 1 && heightOf({ heights: heights.slice(0, count), gap }) > space) count--;
+  return count;
+}
+
+/** Gives events and chores half of the space each, and what one does not need to the other. */
+export function shareSpace(space: number, events: Rows, chores: Rows): [number, number] {
+  const shown = rowsThatFit(events, Math.max(space / 2, space - heightOf(chores)));
+  const used = heightOf({ ...events, heights: events.heights.slice(0, shown) });
+  return [shown, rowsThatFit(chores, space - used)];
+}
+
+/** Measures the lists, because Android's font size setting changes how tall their rows are. */
+function useSharedSpace(events: number, chores: ListedChore[]) {
+  const lists = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState<[number, number]>([events, chores.length]);
+  const lines = chores.map((chore) => (hasDetail(chore) ? 2 : 1)).join('');
   useLayoutEffect(() => {
     const update = () => {
-      const row = list.current!.querySelector('li');
-      if (!row) return;
-      setVisible(
-        rowsThatFit(count, {
-          space: list.current!.clientHeight,
-          row: row.offsetHeight,
-          button: button.current!.offsetHeight,
-          gap: parseFloat(getComputedStyle(row.parentElement!).rowGap) || 0,
-        }),
-      );
+      const all = lists.current!;
+      const find = (name: string) => all.querySelector<HTMLElement>(`[data-list="${name}"]`);
+      const gapOf = (list: Element | null | undefined) =>
+        list ? parseFloat(getComputedStyle(list).rowGap) || 0 : 0;
+      let space = all.clientHeight;
+      for (const [i, section] of [...all.querySelectorAll('section')].entries()) {
+        space -= section.offsetHeight - section.querySelector<HTMLElement>('[data-list]')!.offsetHeight;
+        if (i > 0) space -= gapOf(all);
+      }
+      const row = find('events')!.querySelector('li');
+      const eventRows = row
+        ? { heights: Array<number>(events).fill(row.offsetHeight), gap: gapOf(row.parentElement) }
+        : { heights: [find('events')!.offsetHeight], gap: 0 };
+      const samples = all.querySelectorAll<HTMLElement>('[aria-hidden] > li');
+      const choreRows = {
+        heights: [...lines].map((count) => samples[Number(count) - 1]!.offsetHeight),
+        gap: gapOf(find('chores')),
+      };
+      setVisible(shareSpace(space, eventRows, choreRows));
     };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(list.current!);
-    observer.observe(button.current!);
+    observer.observe(lists.current!);
+    for (const title of lists.current!.querySelectorAll('h2')) observer.observe(title);
     return () => observer.disconnect();
-  }, [count]);
-  return { list, button, visible: Math.min(visible, count) };
+  }, [events, lines]);
+  return { lists, events: Math.min(visible[0], events), chores: Math.min(visible[1], chores.length) };
 }
 
-function Today({ state, now, onOpen }: Pick<ScreenProps, 'state' | 'now' | 'onOpen'>) {
+type TodayProps = Pick<ChoresProps, 'state' | 'now' | 'onOpen' | 'onToggle'>;
+
+function Today({ state, now, onOpen, onToggle }: TodayProps) {
   const { settings, calendars, events, people } = state;
-  const left = eventsLeft(now, events, settings.timeZone);
-  const { list, button, visible } = useRowsThatFit(left.length);
-  const hidden = left.length - visible;
   const today = localDate(now, settings.timeZone);
+  const left = eventsLeft(now, events, settings.timeZone);
   const covered = isCovered(today, calendars, settings.timeZone);
+  const due = choresToday(state, now);
+  const { order, hold } = useHomeOrder(due ?? [], now);
+  const visible = useSharedSpace(left.length, order);
+  const hiddenEvents = left.length - visible.events;
+  const hiddenChores = order.length - visible.chores;
   return (
-    <section className={styles.today} aria-labelledby="today">
-      <h2 id="today">Today</h2>
-      <div ref={list} className={`${styles.events} ${columns}`}>
-        {left.length > 0 ? (
-          <EventList
-            events={left.slice(0, visible)}
-            calendars={calendars}
-            people={people}
-            settings={settings}
-          />
-        ) : calendars.length === 0 ? (
-          <NoCalendars />
-        ) : (
-          <Quiet title={covered ? 'Nothing else today' : 'No events to show'} />
-        )}
-        {/* Always present, so that its height is known before it is needed. */}
-        <button
-          ref={button}
-          type="button"
-          className={styles.more}
-          hidden={hidden === 0}
-          onClick={() => onOpen({ name: 'day', date: today })}
-        >
-          {hidden} more today
-          <svg viewBox="0 0 40 40" aria-hidden="true">
-            <path d="M15 8L27 20L15 32" />
-          </svg>
-        </button>
-      </div>
-    </section>
+    <div ref={visible.lists} className={styles.lists}>
+      <section className={styles.section} aria-labelledby="today">
+        <header>
+          <h2 id="today">Today</h2>
+          {hiddenEvents > 0 && (
+            <MoreButton
+              count={hiddenEvents}
+              of="events today"
+              onClick={() => onOpen({ name: 'day', date: today })}
+            />
+          )}
+        </header>
+        <div className={columns} data-list="events">
+          {left.length > 0 ? (
+            <EventList
+              events={left.slice(0, visible.events)}
+              calendars={calendars}
+              people={people}
+              settings={settings}
+            />
+          ) : calendars.length === 0 ? (
+            <NoCalendars />
+          ) : (
+            <Quiet title={covered ? 'Nothing else today' : 'No events to show'} />
+          )}
+        </div>
+      </section>
+      {state.chores.exist && (
+        <section className={styles.section} aria-labelledby="chores">
+          <header>
+            <h2 id="chores">Chores</h2>
+            {hiddenChores > 0 ? (
+              <MoreButton
+                count={hiddenChores}
+                of="chores today"
+                onClick={() => onOpen({ name: 'chores' })}
+              />
+            ) : (
+              <Progress chores={due} />
+            )}
+          </header>
+          <ul className={styles.chores} data-list="chores">
+            {order.slice(0, visible.chores).map((chore) => (
+              <ChoreRow
+                key={`${chore.id} ${chore.dueOn}`}
+                chore={chore}
+                people={people}
+                today={today}
+                brief
+                onToggle={(chore) => {
+                  hold();
+                  onToggle(chore);
+                }}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      <SampleRows />
+    </div>
   );
 }
 
-export function Home({ state, lastUpdate, now, onOpen }: ScreenProps) {
+export function Home({ state, lastUpdate, now, onOpen, onToggle }: ChoresProps) {
   const { settings, weather, calendars } = state;
   const view = viewWeather(weather, now, settings.timeZone);
   const old = outOfDate(calendars, now);
@@ -144,7 +211,7 @@ export function Home({ state, lastUpdate, now, onOpen }: ScreenProps) {
       <div className={styles.home}>
         <Clock now={now} settings={settings} />
         <Weather view={view} settings={settings} />
-        <Today state={state} now={now} onOpen={onOpen} />
+        <Today state={state} now={now} onOpen={onOpen} onToggle={onToggle} />
       </div>
     </Screen>
   );

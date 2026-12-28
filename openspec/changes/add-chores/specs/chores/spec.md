@@ -21,6 +21,22 @@ The system SHALL support chores due every day, on chosen weekdays every one or m
 - **WHEN** a chore is not due today and is not overdue
 - **THEN** the display does not list it
 
+### Requirement: Taking turns
+Several people SHALL be able to take turns with a chore, in an order that repeats. A turn SHALL last one time that the chore is due, a week, two weeks or a month. Weeks change on Sunday and months on the 1st, whether or not the chore was done.
+
+#### Scenario: A week each
+- **WHEN** Reese, Colby and Noa take turns feeding the dog every day, a week each
+- **THEN** the display shows Reese's name for a week, Colby's from the next Sunday, Noa's from the Sunday after, and then Reese's again
+
+#### Scenario: Every chore
+- **WHEN** turns last one time and the chore is due every Tuesday
+- **THEN** each Tuesday is the next person's
+
+#### Scenario: Missed turn
+- **WHEN** a chore that carries over was missed in Reese's turn and Colby's turn has started
+- **THEN** the overdue chore stays Reese's until it is done
+- **AND** the turns after that are the same as if it had been done on time
+
 ### Requirement: Part of the day
 A chore SHALL optionally belong to the morning, afternoon or evening, and the display SHALL list chores in that order, followed by those for any time.
 
@@ -55,7 +71,7 @@ The display SHALL have a Chores screen, reached from the navigation bar, that li
 - **THEN** the screen shows the address of the page for adding them
 
 ### Requirement: Chore presentation
-Each listed chore SHALL show its name, whether it is done, its part of the day when set, and its person's name and color when it has one.
+Each listed chore SHALL show its name, whether it is done, its part of the day when set, and its person's name and color when it has one. For a chore with turns, that is the person whose turn it is.
 
 #### Scenario: Chore for anyone
 - **WHEN** a chore has no person

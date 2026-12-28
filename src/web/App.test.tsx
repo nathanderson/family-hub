@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { HubState } from '../shared/api.ts';
 import { App } from './App.tsx';
-import { rowsThatFit } from './Home.tsx';
+import { shareSpace } from './Home.tsx';
 import { CODE_ADDRESS, CODE_QR } from './project-address.ts';
 import { busyEvents, minutes, NOW, sampleCalendars, sampleState, sampleWeather } from './test-data.ts';
 
@@ -64,7 +64,7 @@ test('shows the time, date, weather, outlook and events', async () => {
     '4:00 PMto 6:00 PMDinnerFamily · Grandma’s house',
     '10:00 PMFlight to DenverFamily · Terminal B',
   ]);
-  expect(screen.queryByRole('button', { name: /more today/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /more events today/ })).toBeNull();
   expect(screen.queryByText(/Open-Meteo/)).toBeNull();
   expect(screen.queryByText(/Updated/)).toBeNull();
 });
@@ -329,13 +329,12 @@ test('counts the events that do not fit, and opens the calendar from the count',
     ) {
       return value(this);
     });
-  size('offsetHeight', () => 100);
-  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(520);
+  size('offsetHeight', (element) => (element.tagName === 'LI' ? 100 : 0));
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(480);
   state = sampleState({ events: busyEvents() });
   await show();
-  // Four rows of 100 leave room for the button, also 100.
   expect(events()).toHaveLength(4);
-  open('11 more today');
+  open('11 more events today');
   expect(current()).toBe('Our Week');
   // Today's own page, with all of them.
   expect(screen.getByRole('heading', { name: 'Today' })).toBeTruthy();
@@ -343,14 +342,20 @@ test('counts the events that do not fit, and opens the calendar from the count',
 });
 
 test.each([
-  [3, 336, 3],
-  [3, 335, 1],
-  [9, 336, 2],
-  [9, 335, 1],
-  [9, 50, 1],
-])('fits %i rows into %i px as %i', (count, space, expected) => {
-  // Rows of 96 with gaps of 24, and a button of 96.
-  expect(rowsThatFit(count, { space, row: 96, button: 96, gap: 24 })).toBe(expected);
+  ['all of both', 700, 3, 3, [3, 3]],
+  ['half each', 700, 9, 9, [3, 3]],
+  ['more events when there are few chores', 700, 9, 1, [5, 1]],
+  ['more chores when there are few events', 700, 1, 9, [1, 5]],
+  ['only events without chores', 700, 9, 0, [6, 0]],
+  ['one of each in too little space', 50, 9, 9, [1, 1]],
+])('fits %s', (_, space, events, chores, expected) => {
+  const rows = (count: number) => ({ heights: Array<number>(count).fill(100), gap: 10 });
+  expect(shareSpace(space, rows(events), rows(chores))).toEqual(expected);
+});
+
+test('fits chores of different heights', () => {
+  const events = { heights: [100], gap: 0 };
+  expect(shareSpace(400, events, { heights: [80, 120, 80, 80], gap: 10 })).toEqual([1, 3]);
 });
 
 test('returns home 2 minutes after the last touch or scroll', async () => {

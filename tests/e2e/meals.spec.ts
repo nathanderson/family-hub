@@ -199,8 +199,8 @@ for (const width of [360, 430]) {
     test('does the same with only a keyboard', async ({ page, hub }) => {
       await page.goto(`${hub}/manage`);
       await expect(page.getByLabel('Add a meal')).toBeVisible();
-      // Past the three sections.
-      for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+      // Past the four sections.
+      for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
       await expect(page.getByLabel('Add a meal')).toBeFocused();
       for (const name of ['Chili', 'Tacos']) {
         await page.keyboard.type(name);

@@ -48,13 +48,12 @@ for (const height of [1920, 1800]) {
         await expectToFit(page);
         const rows = await page.getByRole('listitem').count();
         expect(rows).toBeGreaterThanOrEqual(4);
-        const more = page.getByRole('button', { name: `${15 - rows} more today` });
-        const button = (await more.boundingBox())!;
+        const more = page.getByRole('button', { name: `${15 - rows} more events today` });
+        const last = (await page.getByRole('listitem').last().boundingBox())!;
         const footer = (await page.getByRole('contentinfo').boundingBox())!;
-        const row = (await page.getByRole('listitem').first().boundingBox())!;
-        expect(button.y + button.height).toBeLessThanOrEqual(footer.y);
+        expect(last.y + last.height).toBeLessThanOrEqual(footer.y);
         // Another row would not have fitted.
-        expect(button.y + button.height + row.height + 24).toBeGreaterThan(footer.y);
+        expect(last.y + last.height + 24 + last.height).toBeGreaterThan(footer.y);
         await more.tap();
         await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
         await expect(page.getByRole('listitem')).toHaveCount(16);
@@ -176,13 +175,13 @@ for (const height of [1920, 1800]) {
             expect(box.y + box.height).toBeLessThanOrEqual(height);
           }
         };
-        await check(4);
-        await openWeek(page);
-        await check(10);
-        await page.getByRole('button', { name: 'Open Today' }).tap();
         await check(5);
+        await openWeek(page);
+        await check(11);
+        await page.getByRole('button', { name: 'Open Today' }).tap();
+        await check(6);
         await openAbout(page);
-        await check(3);
+        await check(4);
       });
 
       test('fits the About screen, with and without a notice', async ({ page }) => {

@@ -9,7 +9,10 @@ let app: ReturnType<typeof buildApp>;
 
 beforeEach(() => {
   // 11:30 PM on Friday, December 25 in New York, and already Saturday in most of the world.
-  vi.useFakeTimers({ now: Date.parse('2026-12-26T04:30:00Z'), toFake: ['Date'] });
+  vi.useFakeTimers({
+    now: Date.parse('2026-12-26T04:30:00Z'),
+    toFake: ['Date'],
+  });
   store = openStore(':memory:');
   app = buildApp({
     settings: sampleState().settings,
@@ -44,7 +47,9 @@ const dinner = (date: string) => `/api/dinners/${date}`;
 test('sets, changes and clears a dinner, and can repeat each', async () => {
   const [tacos, pizza] = [await add('Tacos'), await add('Pizza')];
   for (const meal of [tacos, pizza, pizza]) {
-    const { status, body } = await ask<HubState>('PUT', dinner('2026-12-27'), { mealId: meal.id });
+    const { status, body } = await ask<HubState>('PUT', dinner('2026-12-27'), {
+      mealId: meal.id,
+    });
     expect(status).toBe(200);
     expect(body.dinners).toEqual([{ date: '2026-12-27', meal }]);
     expect(body).toEqual(await state());
@@ -114,6 +119,8 @@ test('adds, renames and removes meals, in order', async () => {
     meals: (await state()).meals,
     people: [],
     calendars: [],
+    chores: [],
+    today: '2026-12-25',
   });
 });
 
@@ -130,7 +137,10 @@ test.each([
   for (const [method, url] of [['POST', '/api/meals'], ['PUT', `/api/meals/${id}`]] as const) {
     const { status, body } = await ask<Refusal>(method, url, payload);
     expect(status).toBe(400);
-    expect(body).toEqual({ message: expect.stringContaining(message), field: 'name' });
+    expect(body).toEqual({
+      message: expect.stringContaining(message),
+      field: 'name',
+    });
   }
   expect(store.meals().map(({ name }) => name)).toEqual(['Pizza', 'Tacos']);
 });
