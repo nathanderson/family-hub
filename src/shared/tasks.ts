@@ -2,8 +2,8 @@ import {
   PARTS_OF_DAY,
   TURNS,
   WEEKDAYS,
-  type Chore,
-  type ListedChore,
+  type Task,
+  type ListedTask,
   type Person,
   type Refusal,
   type Schedule,
@@ -12,13 +12,13 @@ import {
 import { addDays, daysBetween } from './days.ts';
 import { checkName } from './names.ts';
 
-export const LONGEST_CHORE_NAME = 60;
-/** How many weeks apart a chore can be. */
+export const LONGEST_TASK_NAME = 60;
+/** How many weeks apart a task can be. */
 export const MOST_WEEKS = 8;
 
-type Timing = Pick<Chore, 'schedule' | 'startsOn'>;
+type Timing = Pick<Task, 'schedule' | 'startsOn'>;
 
-/** A record that a chore was done. */
+/** A record that a task was done. */
 export interface Completion {
   /** The due date it was for. Dates before it count as settled too. */
   dueOn: string;
@@ -50,8 +50,14 @@ export function isDue({ schedule, startsOn }: Timing, date: string): boolean {
       return Number(date.slice(8)) === Math.min(schedule.day, lastDayOfMonth(date));
     case 'once':
       return date === schedule.date;
+    case 'undated':
+      return date === startsOn;
   }
 }
+
+/** The only date of a task that does not repeat, or null if it does. */
+const onlyDate = ({ schedule, startsOn }: Timing) =>
+  schedule.every === 'once' ? schedule.date : schedule.every === 'undated' ? startsOn : null;
 
 /** No schedule has more days than this from one due date to the next. */
 const longestGap = ({ schedule }: Timing) =>
@@ -59,8 +65,9 @@ const longestGap = ({ schedule }: Timing) =>
 
 /** The first due date on or after a date, or null if there is none. */
 export function nextDue(timing: Timing, from: string): string | null {
-  const { schedule, startsOn } = timing;
-  if (schedule.every === 'once') return schedule.date >= from ? schedule.date : null;
+  const { startsOn } = timing;
+  const only = onlyDate(timing);
+  if (only) return only >= from ? only : null;
   const first = from > startsOn ? from : startsOn;
   for (let i = 0; i <= longestGap(timing); i++) {
     const date = addDays(first, i);
@@ -71,8 +78,9 @@ export function nextDue(timing: Timing, from: string): string | null {
 
 /** The last due date up to and including a date, or null if there is none. */
 function latestDue(timing: Timing, upTo: string): string | null {
-  const { schedule, startsOn } = timing;
-  if (schedule.every === 'once') return schedule.date <= upTo ? schedule.date : null;
+  const { startsOn } = timing;
+  const only = onlyDate(timing);
+  if (only) return only <= upTo ? only : null;
   for (let i = 0; i <= longestGap(timing); i++) {
     const date = addDays(upTo, -i);
     if (date < startsOn) return null;
@@ -88,11 +96,12 @@ export function turnsFor(schedule: Schedule): readonly Turns[] {
       return TURNS;
     case 'week':
       if (schedule.weeks === 1) return TURNS;
-      if (schedule.weeks === 2) return ['chore', 'twoWeeks', 'month'];
-      return schedule.weeks <= 4 ? ['chore', 'month'] : ['chore'];
+      if (schedule.weeks === 2) return ['time', 'twoWeeks', 'month'];
+      return schedule.weeks <= 4 ? ['time', 'month'] : ['time'];
     case 'month':
-      return ['chore', 'month'];
+      return ['time', 'month'];
     case 'once':
+    case 'undated':
       return [];
   }
 }
@@ -107,16 +116,16 @@ function timesDue(timing: Timing, from: string, to: string): number {
 }
 
 /** How many turns after the first one a date is. Dates before the first give negative numbers. */
-function turnNumber(chore: Chore, date: string): number {
-  const { turns, turnsFrom } = chore;
+function turnNumber(task: Task, date: string): number {
+  const { turns, turnsFrom } = task;
   const weeks = daysBetween(weekOf(turnsFrom), weekOf(date)) / 7;
   switch (turns) {
     case null:
       return 0;
-    case 'chore':
+    case 'time':
       return date < turnsFrom
-        ? -timesDue(chore, date, turnsFrom)
-        : timesDue(chore, turnsFrom, date);
+        ? -timesDue(task, date, turnsFrom)
+        : timesDue(task, turnsFrom, date);
     case 'week':
       return weeks;
     case 'twoWeeks':
@@ -126,60 +135,62 @@ function turnNumber(chore: Chore, date: string): number {
   }
 }
 
-function personIndex(chore: Chore, date: string): number {
-  const { length } = chore.personIds;
-  return ((turnNumber(chore, date) % length) + length) % length;
+function personIndex(task: Task, date: string): number {
+  const { length } = task.personIds;
+  return ((turnNumber(task, date) % length) + length) % length;
 }
 
 /** Whose turn a due date is, or null when it is for anyone. */
-export const personOn = (chore: Chore, date: string): Person['id'] | null =>
-  chore.personIds.length > 0 ? chore.personIds[personIndex(chore, date)]! : null;
+export const personOn = (task: Task, date: string): Person['id'] | null =>
+  task.personIds.length > 0 ? task.personIds[personIndex(task, date)]! : null;
 
 /** The same turns, written so that the list starts with whoever is next. */
-export function fromNextTurn(chore: Chore, today: string): Chore {
-  if (!chore.turns) return chore;
-  const next = nextDue(chore, today) ?? today;
-  const index = personIndex(chore, next);
+export function fromNextTurn(task: Task, today: string): Task {
+  if (!task.turns) return task;
+  const next = nextDue(task, today) ?? today;
+  const index = personIndex(task, next);
   // Two weeks start where they did, so that nobody's turn becomes longer.
   const turnsFrom =
-    chore.turns === 'twoWeeks'
-      ? addDays(weekOf(chore.turnsFrom), turnNumber(chore, next) * 14)
+    task.turns === 'twoWeeks'
+      ? addDays(weekOf(task.turnsFrom), turnNumber(task, next) * 14)
       : next;
   return {
-    ...chore,
-    personIds: [...chore.personIds.slice(index), ...chore.personIds.slice(0, index)],
+    ...task,
+    personIds: [...task.personIds.slice(index), ...task.personIds.slice(0, index)],
     turnsFrom,
   };
 }
 
-/** A chore after a person is removed. Others go on taking turns, and without any it is for anyone. */
-export function withoutPerson(chore: Chore, personId: Person['id'], today: string): Chore {
-  const from = fromNextTurn(chore, today);
+/** A task after a person is removed. Others go on taking turns, and without any it is for anyone. */
+export function withoutPerson(task: Task, personId: Person['id'], today: string): Task {
+  const from = fromNextTurn(task, today);
   const personIds = from.personIds.filter((id) => id !== personId);
   return { ...from, personIds, turns: personIds.length > 1 ? from.turns : null };
 }
 
-/** A chore as it is listed on a day, or null if it is not. */
-export function listChore(
-  chore: Chore,
+/** A task as it is listed on a day, or null if it is not. */
+export function listTask(
+  task: Task,
   completion: Completion | undefined,
   today: string,
-): ListedChore | null {
-  const { id, name, partOfDay, carryOver } = chore;
-  const latest = latestDue(chore, today);
-  const listed = (dueOn: string, since: string, done: boolean): ListedChore => ({
+): ListedTask | null {
+  const { id, name, partOfDay, carryOver } = task;
+  const undated = task.schedule.every === 'undated';
+  const latest = latestDue(task, today);
+  const listed = (dueOn: string, since: string, done: boolean): ListedTask => ({
     id,
     name,
     // Whoever missed it keeps it until it is done, even if the next turn has started.
-    personId: personOn(chore, since),
+    personId: personOn(task, since),
     partOfDay,
     dueOn,
-    overdueSince: !done && since < today ? since : null,
+    undated,
+    overdueSince: !done && !undated && since < today ? since : null,
     done,
   });
   if (latest && (!completion || completion.dueOn < latest)) {
     if (!carryOver) return latest === today ? listed(today, today, false) : null;
-    const missed = nextDue(chore, completion ? addDays(completion.dueOn, 1) : chore.startsOn);
+    const missed = nextDue(task, completion ? addDays(completion.dueOn, 1) : task.startsOn);
     return listed(latest, missed ?? latest, false);
   }
   // What was done today stays until the day ends, even if it had been due before.
@@ -188,22 +199,28 @@ export function listChore(
     : null;
 }
 
-const partOrder = ({ partOfDay }: Pick<Chore, 'partOfDay'>) =>
+/** Whether it does not repeat and will not be listed again, because it was done or dropped. */
+export const isOver = (task: Task, completion: Completion | undefined, today: string): boolean =>
+  onlyDate(task) !== null &&
+  nextDue(task, today) === null &&
+  listTask(task, completion, today) === null;
+
+const partOrder = ({ partOfDay }: Pick<Task, 'partOfDay'>) =>
   partOfDay ? PARTS_OF_DAY.indexOf(partOfDay) : PARTS_OF_DAY.length;
 const order = new Intl.Collator('en', { numeric: true });
 
-export const byNameAndPart = (a: Chore, b: Chore) =>
+export const byNameAndPart = (a: Task, b: Task) =>
   order.compare(a.name, b.name) || partOrder(a) - partOrder(b) || a.id - b.id;
 
-/** The chores for a day: morning, afternoon, evening, then those for any time. */
-export const listChores = (
-  chores: readonly Chore[],
+/** The tasks for a day: morning, afternoon, evening, then those for any time. */
+export const listTasks = (
+  tasks: readonly Task[],
   completions: ReadonlyMap<number, Completion>,
   today: string,
-): ListedChore[] =>
-  chores
-    .map((chore) => listChore(chore, completions.get(chore.id), today))
-    .filter((chore) => chore !== null)
+): ListedTask[] =>
+  tasks
+    .map((task) => listTask(task, completions.get(task.id), today))
+    .filter((task) => task !== null)
     .sort((a, b) => partOrder(a) - partOrder(b) || order.compare(a.name, b.name) || a.id - b.id);
 
 const isDate = (value: unknown): value is string =>
@@ -242,27 +259,29 @@ function checkSchedule(input: unknown): Schedule | { refusal: Refusal } {
     case 'once':
       if (!isDate(entered.date)) return refuse('date', 'Choose a date.');
       return { every: 'once', date: entered.date };
+    case 'undated':
+      return { every: 'undated' };
     default:
-      return refuse('schedule', 'Choose how often.');
+      return refuse('schedule', 'Choose when it is due.');
   }
 }
 
 /**
- * Tidies what was entered for a chore, or says what to correct. The hub and the phone page both use
- * this, so they agree. Two chores can have the same name, such as one for the morning and one for
+ * Tidies what was entered for a task, or says what to correct. The hub and the phone page both use
+ * this, so they agree. Two tasks can have the same name, such as one for the morning and one for
  * the evening.
  */
-export function checkChore(
+export function checkTask(
   input: unknown,
-  { people, today, before }: { people: readonly Person[]; today: string; before?: Chore },
-): Omit<Chore, 'id'> | { refusal: Refusal } {
+  { people, today, before }: { people: readonly Person[]; today: string; before?: Task },
+): Omit<Task, 'id'> | { refusal: Refusal } {
   const entered = (typeof input === 'object' && input !== null ? input : {}) as Record<
     string,
     unknown
   >;
   const named = checkName(entered.name, [], {
-    thing: 'chore',
-    longest: LONGEST_CHORE_NAME,
+    thing: 'task',
+    longest: LONGEST_TASK_NAME,
   });
   if ('problem' in named) return refuse('name', named.problem);
 
@@ -284,10 +303,12 @@ export function checkChore(
   const turns = turnsFor(schedule).find((known) => known === entered.turns) ?? null;
   if (personIds.length > 1 && !turns) return refuse('turns', 'Choose how long a turn lasts.');
 
-  const partOfDay = entered.partOfDay ?? null;
+  // Without a date there is no day to belong to a part of, or to miss.
+  const undated = schedule.every === 'undated';
+  const partOfDay = undated ? null : (entered.partOfDay ?? null);
   const part = PARTS_OF_DAY.find((known) => known === partOfDay) ?? null;
   if (part !== partOfDay) return refuse('partOfDay', 'Choose a part of the day.');
-  const { carryOver } = entered;
+  const carryOver = undated || entered.carryOver;
   if (typeof carryOver !== 'boolean') {
     return refuse('carryOver', 'Choose what happens if it isn’t done.');
   }

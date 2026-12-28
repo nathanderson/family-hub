@@ -345,7 +345,7 @@
   padding-left: var(--space-2);
 }
 
-.edit.chore {
+.edit.task {
   gap: 18px;
 }
 

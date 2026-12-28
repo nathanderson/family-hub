@@ -119,7 +119,7 @@ test('adds, renames and removes meals, in order', async () => {
     meals: (await state()).meals,
     people: [],
     calendars: [],
-    chores: [],
+    tasks: [],
     today: '2026-12-25',
   });
 });

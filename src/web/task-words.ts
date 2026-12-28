@@ -1,6 +1,6 @@
-/** Says in words when a chore is due and whose turn it is. */
-import { WEEKDAYS, type Chore, type Person, type Schedule, type Turns } from '../shared/api.ts';
-import { isSameWeek, nextDue } from '../shared/chores.ts';
+/** Says in words when a task is due and whose turn it is. */
+import { WEEKDAYS, type Task, type Person, type Schedule, type Turns } from '../shared/api.ts';
+import { isSameWeek, nextDue } from '../shared/tasks.ts';
 import { addDays } from '../shared/days.ts';
 import { longDate, weekdayOf } from './local-time.ts';
 
@@ -31,24 +31,27 @@ export function scheduleText(schedule: Schedule): string {
       return `Every month on the ${ordinal(schedule.day)}`;
     case 'once':
       return `Once, on ${weekdayOf(schedule.date)}, ${longDate(schedule.date)}`;
+    case 'undated':
+      return 'No due date';
   }
 }
 
-/** For the list of chores, such as "Every day, morning". */
-export const whenText = ({ schedule, partOfDay }: Pick<Chore, 'schedule' | 'partOfDay'>) =>
+/** For the list of tasks, such as "Every day, morning". */
+export const whenText = ({ schedule, partOfDay }: Pick<Task, 'schedule' | 'partOfDay'>) =>
   scheduleText(schedule) + (partOfDay ? `, ${partOfDay}` : '');
 
 const CHANGES: Record<Turns, string> = {
-  chore: '',
+  time: '',
   week: ' Turns change on Sunday.',
   twoWeeks: ' Turns change every second Sunday.',
   month: ' Turns change on the 1st.',
 };
 
 /** The whole plan, with the next date and the turns, as the form repeats it before saving. */
-export function planText(chore: Omit<Chore, 'id'>, people: Person[], today: string): string {
-  const { schedule, turns, personIds } = chore;
-  const next = nextDue(chore, today);
+export function planText(task: Omit<Task, 'id'>, people: Person[], today: string): string {
+  const { schedule, turns, personIds } = task;
+  if (schedule.every === 'undated') return 'No due date. It stays on the list until it’s done.';
+  const next = nextDue(task, today);
   let text = scheduleText(schedule);
   if (schedule.every === 'month' && schedule.day > 28) text += ', or the last day';
   if (next && schedule.every !== 'once') {

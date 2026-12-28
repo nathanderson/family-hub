@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   PERSON_COLORS,
-  type Chore,
+  type Task,
   type ManageState,
   type Person,
   type PersonColor,
@@ -127,7 +127,7 @@ function AddPerson({ people, reload, done, problem, onProblem, onAdded }: AddPro
 
 interface EditProps {
   person: Person;
-  chores: Chore[];
+  tasks: Task[];
   others: Person[];
   /** The names of the calendars linked to this person. */
   linked: string[];
@@ -138,20 +138,20 @@ interface EditProps {
 
 const allOf = new Intl.ListFormat('en-US');
 
-/** What happens to someone's chores when they are removed, or nothing if they have none. */
-function aboutChores(person: Person, others: Person[], chores: Chore[]): string {
-  const theirs = chores.filter(({ personIds }) => personIds.includes(person.id));
+/** What happens to someone's tasks when they are removed, or nothing if they have none. */
+function aboutTasks(person: Person, others: Person[], tasks: Task[]): string {
+  const theirs = tasks.filter(({ personIds }) => personIds.includes(person.id));
   const alone = theirs.filter(({ turns }) => !turns);
   const shared = theirs.filter(({ turns }) => turns);
   let text = '';
   if (alone.length > 0) {
-    text += alone.length > 1 ? ` ${alone.length} chores stay` : ` ${alone[0]!.name} stays`;
+    text += alone.length > 1 ? ` ${alone.length} tasks stay` : ` ${alone[0]!.name} stays`;
     text += ' too, for anyone to do.';
   }
   if (shared.length > 1) {
-    text += ` ${shared.length} chores that ${person.name} takes turns with go on without them.`;
+    text += ` ${shared.length} tasks that ${person.name} takes turns with go on without them.`;
   } else if (shared.length === 1) {
-    const [{ name, personIds }] = shared as [Chore];
+    const [{ name, personIds }] = shared as [Task];
     const left = others.filter(({ id }) => personIds.includes(id)).map(({ name }) => name);
     text +=
       left.length > 1
@@ -161,7 +161,7 @@ function aboutChores(person: Person, others: Person[], chores: Chore[]): string 
   return text;
 }
 
-function EditPerson({ person, chores, others, linked, reload, onSaved, onCancel }: EditProps) {
+function EditPerson({ person, tasks, others, linked, reload, onSaved, onCancel }: EditProps) {
   const [value, setValue] = useState(person.name);
   const [picked, setPicked] = useState(person.color);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -208,7 +208,7 @@ function EditPerson({ person, chores, others, linked, reload, onSaved, onCancel 
             ? `${allOf.format(linked)} will no longer be linked to ${person.name}. ` +
               `${linked.length > 1 ? 'Their' : 'Its'} events stay on the display.`
             : `${person.name}’s events stay on the display.`}
-          {aboutChores(person, others, chores)}
+          {aboutTasks(person, others, tasks)}
         </p>
         {problem && <ProblemText problem={problem} />}
         <div className={styles.controls}>
@@ -268,7 +268,7 @@ function EditPerson({ person, chores, others, linked, reload, onSaved, onCancel 
 
 /** Who is in the family. */
 export function PeopleSection({ state, onState, reload }: SectionProps) {
-  const { people, calendars, chores } = state;
+  const { people, calendars, tasks } = state;
   const [done, setDone] = useState<string | null>(null);
   /** What to correct in the form for adding someone. */
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -324,7 +324,7 @@ export function PeopleSection({ state, onState, reload }: SectionProps) {
               {editing === person.id ? (
                 <EditPerson
                   person={person}
-                  chores={chores}
+                  tasks={tasks}
                   others={people.filter(({ id }) => id !== person.id)}
                   linked={calendars
                     .filter(({ personId }) => personId === person.id)

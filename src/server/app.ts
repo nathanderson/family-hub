@@ -15,7 +15,7 @@ import {
   type Settings,
   type Weather,
 } from '../shared/api.ts';
-import { checkChore, fromNextTurn, listChores } from '../shared/chores.ts';
+import { checkTask, fromNextTurn, isOver, listTasks } from '../shared/tasks.ts';
 import { addDays, daysFrom } from '../shared/days.ts';
 import { checkMealName } from '../shared/meals.ts';
 import { checkPerson } from '../shared/people.ts';
@@ -49,7 +49,7 @@ export interface AppOptions {
 }
 
 const NOT_LISTED = 'That meal is no longer in the list.';
-const NO_SUCH_CHORE = 'That chore is no longer in the list.';
+const NO_SUCH_TASK = 'That task is no longer in the list.';
 const NO_SUCH_PERSON = 'That person is no longer in the list.';
 
 /** A field of a request's body, which can be anything at all. */
@@ -96,7 +96,7 @@ export function buildApp({
     const date = today();
     const people = store.people();
     const personOf = store.calendarLinks();
-    const chores = store.chores();
+    const tasks = store.tasks();
     const linkedTo = calendars.map(({ name }) => personOf(name));
     return {
       version,
@@ -116,10 +116,10 @@ export function buildApp({
       people,
       meals: store.meals(),
       dinners: store.dinners(date, addDays(date, CALENDAR_DAYS - 1)),
-      chores: {
+      tasks: {
         date,
-        exist: chores.length > 0,
-        listed: listChores(chores, store.completions(), date),
+        exist: tasks.length > 0,
+        listed: listTasks(tasks, store.completions(), date),
       },
       manageUrl,
     };
@@ -148,28 +148,29 @@ export function buildApp({
 
   type OfCompletion = { Params: { id: string; date: string } };
   /** Only what the display lists now can be checked off or undone. Both can be repeated. */
-  const listedChore = ({ id, date }: OfCompletion['Params']) =>
-    listChores(store.chores(), store.completions(), today()).find(
-      (chore) => chore.id === Number(id) && chore.dueOn === date,
+  const listedTask = ({ id, date }: OfCompletion['Params']) =>
+    listTasks(store.tasks(), store.completions(), today()).find(
+      (task) => task.id === Number(id) && task.dueOn === date,
     );
-  const NOT_DUE = 'That chore is no longer on today’s list.';
-  app.put<OfCompletion>('/api/chores/:id/completions/:date', ({ params }, reply) => {
-    const chore = listedChore(params);
-    if (!chore) return refuse(reply, 409, { message: NOT_DUE });
-    store.completeChore(chore.id, {
-      dueOn: chore.dueOn,
-      since: chore.overdueSince ?? chore.dueOn,
+  const NOT_DUE = 'That task is no longer on today’s list.';
+  app.put<OfCompletion>('/api/tasks/:id/completions/:date', ({ params }, reply) => {
+    const task = listedTask(params);
+    if (!task) return refuse(reply, 409, { message: NOT_DUE });
+    store.completeTask(task.id, {
+      dueOn: task.dueOn,
+      since: task.overdueSince ?? task.dueOn,
       completedOn: today(),
     });
     return state();
   });
-  app.delete<OfCompletion>('/api/chores/:id/completions/:date', ({ params }, reply) => {
-    if (!listedChore(params)) return refuse(reply, 409, { message: NOT_DUE });
-    store.uncompleteChore(Number(params.id), params.date);
+  app.delete<OfCompletion>('/api/tasks/:id/completions/:date', ({ params }, reply) => {
+    if (!listedTask(params)) return refuse(reply, 409, { message: NOT_DUE });
+    store.uncompleteTask(Number(params.id), params.date);
     return state();
   });
 
   const manage = (): ManageState => {
+    const completions = store.completions();
     const personOf = store.calendarLinks();
     return {
       meals: store.meals(),
@@ -178,7 +179,10 @@ export function buildApp({
         name,
         personId: personOf(name) ?? null,
       })),
-      chores: store.chores().map((chore) => fromNextTurn(chore, today())),
+      tasks: store
+        .tasks()
+        .filter((task) => !isOver(task, completions.get(task.id), today()))
+        .map((task) => fromNextTurn(task, today())),
       today: today(),
     };
   };
@@ -235,30 +239,30 @@ export function buildApp({
     return manage();
   });
 
-  type OfChore = { Params: { id: string } };
-  app.post('/api/chores', (request, reply) => {
-    const checked = checkChore(request.body, {
+  type OfTask = { Params: { id: string } };
+  app.post('/api/tasks', (request, reply) => {
+    const checked = checkTask(request.body, {
       people: store.people(),
       today: today(),
     });
     if ('refusal' in checked) return refuse(reply, 400, checked.refusal);
-    store.addChore(checked);
+    store.addTask(checked);
     return manage();
   });
-  app.put<OfChore>('/api/chores/:id', (request, reply) => {
-    const before = store.chores().find(({ id }) => id === Number(request.params.id));
-    if (!before) return refuse(reply, 404, { message: NO_SUCH_CHORE });
-    const checked = checkChore(request.body, {
+  app.put<OfTask>('/api/tasks/:id', (request, reply) => {
+    const before = store.tasks().find(({ id }) => id === Number(request.params.id));
+    if (!before) return refuse(reply, 404, { message: NO_SUCH_TASK });
+    const checked = checkTask(request.body, {
       people: store.people(),
       today: today(),
       before,
     });
     if ('refusal' in checked) return refuse(reply, 400, checked.refusal);
-    store.changeChore(before.id, checked);
+    store.changeTask(before.id, checked);
     return manage();
   });
-  app.delete<OfChore>('/api/chores/:id', (request) => {
-    store.removeChore(Number(request.params.id));
+  app.delete<OfTask>('/api/tasks/:id', (request) => {
+    store.removeTask(Number(request.params.id));
     return manage();
   });
 

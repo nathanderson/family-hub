@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Chore, Dinner, Meal, Person, PersonColor, Schedule } from '../shared/api.ts';
-import { byNameAndPart, withoutPerson, type Completion } from '../shared/chores.ts';
+import type { Task, Dinner, Meal, Person, PersonColor, Schedule } from '../shared/api.ts';
+import { byNameAndPart, withoutPerson, type Completion } from '../shared/tasks.ts';
 import { byName } from '../shared/meals.ts';
 import { nameKey } from '../shared/names.ts';
 
@@ -61,6 +61,12 @@ export const UPGRADES = [
      completed_on TEXT NOT NULL,
      PRIMARY KEY (chore_id, due_on)
    ) STRICT;`,
+  // Chores became tasks. Older versions do not know tasks without a due date.
+  `ALTER TABLE chore RENAME TO task;
+   ALTER TABLE chore_person RENAME TO task_person;
+   ALTER TABLE task_person RENAME COLUMN chore_id TO task_id;
+   ALTER TABLE completion RENAME COLUMN chore_id TO task_id;
+   UPDATE task SET turns = 'time' WHERE turns = 'chore';`,
 ];
 
 function open(path: string, upgrades: string[]): DatabaseSync {
@@ -131,43 +137,43 @@ export function openStore(path: string, upgrades = UPGRADES) {
   );
   const unlink = db.prepare('DELETE FROM calendar_link WHERE calendar_key = ?');
   const unlinkAll = db.prepare('DELETE FROM calendar_link WHERE person_id = ?');
-  const chores = db.prepare('SELECT * FROM chore');
-  const addChore = db.prepare(
-    `INSERT INTO chore (name, turns, turns_from, part_of_day, schedule, carry_over, starts_on)
+  const tasks = db.prepare('SELECT * FROM task');
+  const addTask = db.prepare(
+    `INSERT INTO task (name, turns, turns_from, part_of_day, schedule, carry_over, starts_on)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
-  const changeChore = db.prepare(
-    `UPDATE chore SET name = ?, turns = ?, turns_from = ?, part_of_day = ?, schedule = ?,
+  const changeTask = db.prepare(
+    `UPDATE task SET name = ?, turns = ?, turns_from = ?, part_of_day = ?, schedule = ?,
      carry_over = ?, starts_on = ? WHERE id = ?`,
   );
-  const removeChore = db.prepare('DELETE FROM chore WHERE id = ?');
-  const chorePeople = db.prepare(
-    'SELECT chore_id, person_id FROM chore_person ORDER BY chore_id, position',
+  const removeTask = db.prepare('DELETE FROM task WHERE id = ?');
+  const taskPeople = db.prepare(
+    'SELECT task_id, person_id FROM task_person ORDER BY task_id, position',
   );
-  const addChorePerson = db.prepare(
-    'INSERT INTO chore_person (chore_id, person_id, position) VALUES (?, ?, ?)',
+  const addTaskPerson = db.prepare(
+    'INSERT INTO task_person (task_id, person_id, position) VALUES (?, ?, ?)',
   );
-  const clearChorePeople = db.prepare('DELETE FROM chore_person WHERE chore_id = ?');
+  const clearTaskPeople = db.prepare('DELETE FROM task_person WHERE task_id = ?');
   // SQLite takes the other columns from the row that has the maximum.
   const completions = db.prepare(
-    'SELECT chore_id, max(due_on) AS due_on, since, completed_on FROM completion GROUP BY chore_id',
+    'SELECT task_id, max(due_on) AS due_on, since, completed_on FROM completion GROUP BY task_id',
   );
   const complete = db.prepare(
-    `INSERT INTO completion (chore_id, due_on, since, completed_on) VALUES (?, ?, ?, ?)
-     ON CONFLICT (chore_id, due_on) DO NOTHING`,
+    `INSERT INTO completion (task_id, due_on, since, completed_on) VALUES (?, ?, ?, ?)
+     ON CONFLICT (task_id, due_on) DO NOTHING`,
   );
-  const uncomplete = db.prepare('DELETE FROM completion WHERE chore_id = ? AND due_on = ?');
-  const forgetCompletions = db.prepare('DELETE FROM completion WHERE chore_id = ?');
+  const uncomplete = db.prepare('DELETE FROM completion WHERE task_id = ? AND due_on = ?');
+  const forgetCompletions = db.prepare('DELETE FROM completion WHERE task_id = ?');
 
-  const values = (chore: Omit<Chore, 'id'>) =>
+  const values = (task: Omit<Task, 'id'>) =>
     [
-      chore.name,
-      chore.turns,
-      chore.turnsFrom,
-      chore.partOfDay,
-      JSON.stringify(chore.schedule),
-      Number(chore.carryOver),
-      chore.startsOn,
+      task.name,
+      task.turns,
+      task.turnsFrom,
+      task.partOfDay,
+      JSON.stringify(task.schedule),
+      Number(task.carryOver),
+      task.startsOn,
     ] as const;
 
   /** Makes all of the changes or, if one fails, none. */
@@ -182,28 +188,28 @@ export function openStore(path: string, upgrades = UPGRADES) {
     }
   }
 
-  function setChorePeople(id: number | bigint, personIds: readonly number[]) {
-    clearChorePeople.run(id);
+  function setTaskPeople(id: number | bigint, personIds: readonly number[]) {
+    clearTaskPeople.run(id);
     for (const [position, personId] of personIds.entries()) {
-      addChorePerson.run(id, personId, position);
+      addTaskPerson.run(id, personId, position);
     }
   }
 
-  function allChores(): Chore[] {
+  function allTasks(): Task[] {
     const personIds = new Map<number, number[]>();
-    for (const row of chorePeople.all()) {
-      const id = row.chore_id as number;
+    for (const row of taskPeople.all()) {
+      const id = row.task_id as number;
       personIds.set(id, [...(personIds.get(id) ?? []), row.person_id as number]);
     }
-    return chores
+    return tasks
       .all()
       .map((row) => ({
         id: row.id as number,
         name: row.name as string,
         personIds: personIds.get(row.id as number) ?? [],
-        turns: row.turns as Chore['turns'],
+        turns: row.turns as Task['turns'],
         turnsFrom: row.turns_from as string,
-        partOfDay: row.part_of_day as Chore['partOfDay'],
+        partOfDay: row.part_of_day as Task['partOfDay'],
         schedule: JSON.parse(row.schedule as string) as Schedule,
         carryOver: row.carry_over === 1,
         startsOn: row.starts_on as string,
@@ -266,51 +272,51 @@ export function openStore(path: string, upgrades = UPGRADES) {
       changePerson.run(name, nameKey(name), color, id).changes > 0,
 
     /**
-     * Calendars linked to the person are linked to nobody afterwards. Their chores are for anyone,
+     * Calendars linked to the person are linked to nobody afterwards. Their tasks are for anyone,
      * or for the others who take turns.
      */
     removePerson: (id: number, today: string): void =>
       together(() => {
         unlinkAll.run(id);
-        for (const chore of allChores()) {
-          if (!chore.personIds.includes(id)) continue;
-          const changed = withoutPerson(chore, id, today);
-          changeChore.run(...values(changed), chore.id);
-          setChorePeople(chore.id, changed.personIds);
+        for (const task of allTasks()) {
+          if (!task.personIds.includes(id)) continue;
+          const changed = withoutPerson(task, id, today);
+          changeTask.run(...values(changed), task.id);
+          setTaskPeople(task.id, changed.personIds);
         }
         removePerson.run(id);
       }),
 
     /** In alphabetical order. */
-    chores: allChores,
+    tasks: allTasks,
 
-    addChore: (chore: Omit<Chore, 'id'>): void =>
+    addTask: (task: Omit<Task, 'id'>): void =>
       together(() => {
-        setChorePeople(addChore.run(...values(chore)).lastInsertRowid, chore.personIds);
+        setTaskPeople(addTask.run(...values(task)).lastInsertRowid, task.personIds);
       }),
 
-    /** Returns false if there is no such chore. */
-    changeChore(id: number, chore: Omit<Chore, 'id'>): boolean {
+    /** Returns false if there is no such task. */
+    changeTask(id: number, task: Omit<Task, 'id'>): boolean {
       let found = false;
       together(() => {
-        found = changeChore.run(...values(chore), id).changes > 0;
-        if (found) setChorePeople(id, chore.personIds);
+        found = changeTask.run(...values(task), id).changes > 0;
+        if (found) setTaskPeople(id, task.personIds);
       });
       return found;
     },
 
-    removeChore: (id: number): void =>
+    removeTask: (id: number): void =>
       together(() => {
         forgetCompletions.run(id);
-        clearChorePeople.run(id);
-        removeChore.run(id);
+        clearTaskPeople.run(id);
+        removeTask.run(id);
       }),
 
-    /** The completion of each chore that has the latest due date, by the chore's id. */
+    /** The completion of each task that has the latest due date, by the task's id. */
     completions: (): Map<number, Completion> =>
       new Map(
         completions.all().map((row) => [
-          row.chore_id as number,
+          row.task_id as number,
           {
             dueOn: row.due_on as string,
             since: row.since as string,
@@ -320,11 +326,11 @@ export function openStore(path: string, upgrades = UPGRADES) {
       ),
 
     /** Can be repeated. */
-    completeChore(id: number, { dueOn, since, completedOn }: Completion): void {
+    completeTask(id: number, { dueOn, since, completedOn }: Completion): void {
       complete.run(id, dueOn, since, completedOn);
     },
 
-    uncompleteChore(id: number, dueOn: string): void {
+    uncompleteTask(id: number, dueOn: string): void {
       uncomplete.run(id, dueOn);
     },
 

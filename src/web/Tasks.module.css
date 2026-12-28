@@ -10,7 +10,7 @@
 }
 
 /* The whole row is one control. */
-.chore {
+.task {
   box-sizing: border-box;
   width: 100%;
   min-height: 80px;
@@ -24,11 +24,11 @@
   gap: var(--space-3);
 }
 
-.chore.brief {
+.task.brief {
   padding: 0;
 }
 
-.chore:active {
+.task:active {
   background: var(--surface);
 }
 
@@ -62,7 +62,7 @@
   overflow-wrap: anywhere;
 }
 
-.chore[aria-pressed='true'] .name {
+.task[aria-pressed='true'] .name {
   color: var(--ink-muted);
 }
 

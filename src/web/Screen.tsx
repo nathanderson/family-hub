@@ -10,9 +10,9 @@ export type View =
   | { name: 'week' }
   | { name: 'day'; date: string }
   | { name: 'dinner'; date: string }
-  | { name: 'chores' }
+  | { name: 'tasks' }
   | { name: 'about' };
-type Destination = 'home' | 'week' | 'chores';
+type Destination = 'home' | 'week' | 'tasks';
 
 /** What every screen is given. */
 export interface ScreenProps {
@@ -39,7 +39,7 @@ const calendarIcon = (
 const icons = {
   home: <path d="M6 19L20 7L34 19M10 17V33H30V17" />,
   calendar: calendarIcon,
-  chores: <path d="M6 11L10 15L16 7M22 11H35M6 28L10 32L16 24M22 28H35" />,
+  tasks: <path d="M6 11L10 15L16 7M22 11H35M6 28L10 32L16 24M22 28H35" />,
   info: (
     <>
       <circle cx="20" cy="20" r="15" />
@@ -81,10 +81,10 @@ export function connectionNotice(
   return { icon: 'disconnected', text: `Not updating since ${since}` };
 }
 
-const DESTINATIONS: { name: Destination; icon: 'home' | 'calendar' | 'chores'; label: string }[] = [
+const DESTINATIONS: { name: Destination; icon: 'home' | 'calendar' | 'tasks'; label: string }[] = [
   { name: 'home', icon: 'home', label: 'Home' },
   { name: 'week', icon: 'calendar', label: 'Our Week' },
-  { name: 'chores', icon: 'chores', label: 'Chores' },
+  { name: 'tasks', icon: 'tasks', label: 'Tasks' },
 ];
 
 interface Props {

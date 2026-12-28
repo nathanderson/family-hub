@@ -344,16 +344,16 @@ test('counts the events that do not fit, and opens the calendar from the count',
 test.each([
   ['all of both', 700, 3, 3, [3, 3]],
   ['half each', 700, 9, 9, [3, 3]],
-  ['more events when there are few chores', 700, 9, 1, [5, 1]],
-  ['more chores when there are few events', 700, 1, 9, [1, 5]],
-  ['only events without chores', 700, 9, 0, [6, 0]],
+  ['more events when there are few tasks', 700, 9, 1, [5, 1]],
+  ['more tasks when there are few events', 700, 1, 9, [1, 5]],
+  ['only events without tasks', 700, 9, 0, [6, 0]],
   ['one of each in too little space', 50, 9, 9, [1, 1]],
-])('fits %s', (_, space, events, chores, expected) => {
+])('fits %s', (_, space, events, tasks, expected) => {
   const rows = (count: number) => ({ heights: Array<number>(count).fill(100), gap: 10 });
-  expect(shareSpace(space, rows(events), rows(chores))).toEqual(expected);
+  expect(shareSpace(space, rows(events), rows(tasks))).toEqual(expected);
 });
 
-test('fits chores of different heights', () => {
+test('fits tasks of different heights', () => {
   const events = { heights: [100], gap: 0 };
   expect(shareSpace(400, events, { heights: [80, 120, 80, 80], gap: 10 })).toEqual([1, 3]);
 });

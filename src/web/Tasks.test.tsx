@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { HubState, ListedChore } from '../shared/api.ts';
+import type { HubState, ListedTask } from '../shared/api.ts';
 import { App } from './App.tsx';
-import { minutes, NOW, sampleChores, samplePeople, sampleState } from './test-data.ts';
+import { minutes, NOW, sampleTasks, samplePeople, sampleState } from './test-data.ts';
 
 let state: HubState;
 let online: boolean;
@@ -12,8 +12,8 @@ let refused: boolean;
 let held: (() => void)[] | null;
 const requests: string[] = [];
 
-const withChores = (listed: ListedChore[], exist = true, date = '2026-12-25') =>
-  sampleState({ people: samplePeople(), chores: { date, exist, listed } });
+const withTasks = (listed: ListedTask[], exist = true, date = '2026-12-25') =>
+  sampleState({ people: samplePeople(), tasks: { date, exist, listed } });
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const show = async () => {
   render(<App page={{ version: 'v1', loadedAt: Date.now() }} reload={() => {}} />);
@@ -26,7 +26,7 @@ const release = async () => {
   await pass(0);
 };
 const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-const home = () => screen.getByRole('region', { name: 'Chores' });
+const home = () => screen.getByRole('region', { name: 'Tasks' });
 const rows = (within_: HTMLElement = document.body) =>
   within(within_)
     .queryAllByRole('listitem')
@@ -45,13 +45,13 @@ beforeEach(() => {
     if (method !== 'GET') {
       requests.push(`${method} ${path}`);
       if (refused) return Response.json({ message: 'No longer on the list.' }, { status: 409 });
-      const [, id] = path.match(/chores\/(\d+)\//)!;
+      const [, id] = path.match(/tasks\/(\d+)\//)!;
       state = {
         ...state,
-        chores: {
-          ...state.chores,
-          listed: state.chores.listed.map((chore) =>
-            chore.id === Number(id) ? { ...chore, done: method === 'PUT' } : chore,
+        tasks: {
+          ...state.tasks,
+          listed: state.tasks.listed.map((task) =>
+            task.id === Number(id) ? { ...task, done: method === 'PUT' } : task,
           ),
         },
       };
@@ -64,7 +64,7 @@ beforeEach(() => {
   online = true;
   refused = false;
   held = null;
-  state = withChores(sampleChores());
+  state = withTasks(sampleTasks());
 });
 afterEach(() => {
   cleanup();
@@ -85,32 +85,46 @@ test('lists on Home what is left to do first, starting with what is overdue', as
   expect(within(home()).getByText('1 of 5 done')).toBeTruthy();
 });
 
-test('says when all is done, when there is nothing to do, and nothing before there are chores', async () => {
-  state = withChores(sampleChores().map((chore) => ({ ...chore, done: true })));
+test('says when all is done, when there is nothing to do, and nothing before there are tasks', async () => {
+  state = withTasks(sampleTasks().map((task) => ({ ...task, done: true })));
   await show();
   expect(within(home()).getByText('All done')).toBeTruthy();
-  state = withChores([]);
+  state = withTasks([]);
   await pass(30_000);
   expect(within(home()).getByText('None today')).toBeTruthy();
-  open('Chores');
-  expect(screen.getByRole('heading', { name: 'No chores today' })).toBeTruthy();
-  state = withChores([], false);
+  open('Tasks');
+  expect(screen.getByRole('heading', { name: 'No tasks today' })).toBeTruthy();
+  state = withTasks([], false);
   await pass(30_000);
-  expect(screen.getByRole('heading', { name: 'No chores yet' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'No tasks yet' })).toBeTruthy();
   expect(screen.getByText('http://family-hub.local:5173/manage')).toBeTruthy();
   open('Home');
-  expect(screen.queryByRole('region', { name: 'Chores' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Tasks' })).toBeNull();
 });
 
-test('lists every chore on its screen, by part of the day', async () => {
+test('lists tasks without a due date after those for today, and under their own heading', async () => {
+  const [, beds] = sampleTasks();
+  const gate = { ...beds!, id: 9, name: 'Fix the gate', partOfDay: null, undated: true, dueOn: '2026-12-01' };
+  state = withTasks([gate, ...sampleTasks()]);
   await show();
-  open('Chores');
-  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Chores');
+  expect(texts(home()).slice(-3)).toEqual(['Water the plants', 'Fix the gate', 'Feed the dogMorningReese']);
+  open('Tasks');
+  expect(texts(screen.getByRole('region', { name: 'No due date' }))).toEqual(['Fix the gate']);
+  expect(texts(screen.getByRole('region', { name: 'Any time today' }))).not.toContain('Fix the gate');
+  touch('Fix the gate');
+  await pass(0);
+  expect(requests).toEqual(['PUT /api/tasks/9/completions/2026-12-01']);
+});
+
+test('lists every task on its screen, by part of the day', async () => {
+  await show();
+  open('Tasks');
+  expect(screen.getByRole('button', { current: 'page' }).textContent).toBe('Tasks');
   const parts = screen.getAllByRole('region');
   expect(parts.map((part) => part.getAttribute('aria-label'))).toEqual([
     'Morning',
     'Evening',
-    'Any time',
+    'Any time today',
   ]);
   expect(parts.map(texts)).toEqual([
     ['Feed the dogReese', 'Make beds'],
@@ -120,9 +134,9 @@ test('lists every chore on its screen, by part of the day', async () => {
 });
 
 test('gives a date once a weekday would be unclear', async () => {
-  const [chore] = sampleChores();
-  const since = (overdueSince: string, id: number) => ({ ...chore!, id, done: false, overdueSince });
-  state = withChores([since('2026-12-20', 1), since('2026-12-19', 2)]);
+  const [task] = sampleTasks();
+  const since = (overdueSince: string, id: number) => ({ ...task!, id, done: false, overdueSince });
+  state = withTasks([since('2026-12-20', 1), since('2026-12-19', 2)]);
   await show();
   expect(texts(home())).toEqual([
     'Feed the dogOverdue since SundayReese',
@@ -130,9 +144,9 @@ test('gives a date once a weekday would be unclear', async () => {
   ]);
 });
 
-test('checks a chore off at once, and undoes that with another touch', async () => {
+test('checks a task off at once, and undoes that with another touch', async () => {
   await show();
-  open('Chores');
+  open('Tasks');
   held = [];
   touch('trash');
   expect(isDone(row('trash'))).toBe(true);
@@ -144,12 +158,12 @@ test('checks a chore off at once, and undoes that with another touch', async () 
   expect(isDone(row('trash'))).toBe(false);
   await pass(0);
   expect(requests).toEqual([
-    'PUT /api/chores/4/completions/2026-12-22',
-    'DELETE /api/chores/4/completions/2026-12-22',
+    'PUT /api/tasks/4/completions/2026-12-22',
+    'DELETE /api/tasks/4/completions/2026-12-22',
   ]);
 });
 
-test('keeps every touch when several chores are touched quickly', async () => {
+test('keeps every touch when several tasks are touched quickly', async () => {
   await show();
   held = [];
   for (const name of ['trash', 'beds', 'plants']) touch(name);
@@ -159,7 +173,7 @@ test('keeps every touch when several chores are touched quickly', async () => {
   await release();
   expect(done()).toEqual([true, false, true]);
   expect(requests).toHaveLength(4);
-  expect(state.chores.listed.filter((chore) => chore.done).map(({ id }) => id)).toEqual([1, 4, 5]);
+  expect(state.tasks.listed.filter((task) => task.done).map(({ id }) => id)).toEqual([1, 4, 5]);
 });
 
 test('keeps rows on Home in place for a while after a touch', async () => {
@@ -185,12 +199,12 @@ test('keeps rows on Home in place for a while after a touch', async () => {
 
 test('goes back when the hub cannot be reached, and says so', async () => {
   await show();
-  open('Chores');
+  open('Tasks');
   online = false;
   touch('beds');
   await pass(0);
   expect(isDone(row('beds'))).toBe(false);
-  expect(screen.getByRole('status').textContent).toBe('Chore was not saved. Try again.');
+  expect(screen.getByRole('status').textContent).toBe('Task was not saved. Try again.');
 });
 
 test('says why the hub refused', async () => {
@@ -202,22 +216,22 @@ test('says why the hub refused', async () => {
   expect(screen.getByRole('status').textContent).toBe('No longer on the list.');
 });
 
-test('moves to the next day’s chores within a minute of midnight', async () => {
+test('moves to the next day’s tasks within a minute of midnight', async () => {
   vi.setSystemTime(Date.parse('2026-12-26T04:59:50Z'));
   await show();
   expect(rows()).toHaveLength(5);
-  state = withChores([{ ...sampleChores()[1]!, dueOn: '2026-12-26' }], true, '2026-12-26');
+  state = withTasks([{ ...sampleTasks()[1]!, dueOn: '2026-12-26' }], true, '2026-12-26');
   await pass(minutes(1));
   expect(texts(home())).toEqual(['Make bedsMorning']);
 });
 
-test('never shows yesterday’s chores as today’s while the hub is out of reach', async () => {
+test('never shows yesterday’s tasks as today’s while the hub is out of reach', async () => {
   vi.setSystemTime(Date.parse('2026-12-26T04:59:00Z'));
   await show();
   online = false;
   await pass(minutes(1));
   expect(rows()).toHaveLength(0);
   expect(within(home()).getByText('Unavailable')).toBeTruthy();
-  open('Chores');
-  expect(screen.getByRole('heading', { name: 'Today’s chores are unavailable' })).toBeTruthy();
+  open('Tasks');
+  expect(screen.getByRole('heading', { name: 'Today’s tasks are unavailable' })).toBeTruthy();
 });
