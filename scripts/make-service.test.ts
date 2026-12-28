@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { hubPlist, stableNodePath, updatePlist } from './make-service.ts';
+import { hubPlist, stableNodePath } from './make-service.ts';
 
 const service = {
   node: '/opt/homebrew/bin/node',
@@ -22,25 +22,15 @@ function read(plist: string) {
   );
 }
 
-test.runIf(process.platform === 'darwin')('writes definitions that launchd can read', () => {
-  const common = { UserName: 'sam', RunAtLoad: true, WorkingDirectory: service.root };
-  const hub = read(hubPlist(service));
-  expect(hub).toMatchObject({
-    ...common,
+test.runIf(process.platform === 'darwin')('writes a definition that launchd can read', () => {
+  expect(read(hubPlist(service))).toMatchObject({
     Label: 'com.familyhub.hub',
+    UserName: 'sam',
+    RunAtLoad: true,
     KeepAlive: true,
-    ProgramArguments: [service.node, `${service.root}/src/server/main.ts`],
+    WorkingDirectory: service.root,
+    ProgramArguments: [service.node, `${service.root}/live/current/src/server/main.ts`],
   });
-  const update = read(updatePlist(service));
-  expect(update).toMatchObject({
-    ...common,
-    Label: 'com.familyhub.update',
-    StartInterval: 60,
-    ProgramArguments: [service.node, `${service.root}/scripts/update.ts`],
-  });
-  // npm is beside node, where launchd does not look by itself.
-  expect(update.EnvironmentVariables.PATH).toMatch(/^\/opt\/homebrew\/bin:/);
-  expect(update).not.toHaveProperty('KeepAlive');
 });
 
 test('prefers a node path that survives upgrades', () => {
