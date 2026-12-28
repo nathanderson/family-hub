@@ -87,7 +87,7 @@ test('reports health with and without weather', async () => {
   expect((await app.inject('/api/health')).json()).toEqual({
     status: 'ok',
     version: 'development',
-    commit: null,
+    deployed: null,
     weather: { lastRetrievedAt: null },
     calendars: [],
   });
@@ -95,9 +95,9 @@ test('reports health with and without weather', async () => {
   expect((await app.inject('/api/health')).json().weather.lastRetrievedAt).toBe(weather.fetchedAt);
 });
 
-test('reports the commit it is running', async () => {
-  const commit = 'a'.repeat(40);
-  expect((await build({ commit }).inject('/api/health')).json().commit).toBe(commit);
+test('reports what was deployed', async () => {
+  const deployed = 'add-chores 3a4100b';
+  expect((await build({ deployed }).inject('/api/health')).json().deployed).toBe(deployed);
 });
 
 test('serves the display with the right caching and its own version', async () => {

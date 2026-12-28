@@ -1,5 +1,4 @@
-# Everything in "npm run check", in two parts at the same time. The Mac at home installs a version
-# of main only after this has succeeded for it, and finds it by the name of this file.
+# Everything in "npm run check", in two parts at the same time.
 name: Checks
 
 on:

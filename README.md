@@ -44,13 +44,14 @@ Open <http://localhost:5173>, or <http://localhost:5173/manage> for the phone pa
 | `npm run typecheck` | Checks types |
 | `npm test` | Runs the unit and component tests |
 | `npm run test:e2e` | Tests the built display in a browser |
+| `npm run deploy` | Puts what is in this folder on the frame, from any branch |
 | `npm run check` | Runs all of the checks above, in order |
 
-GitHub runs the same checks on every pull request and on `main`, as set up in `.github/workflows/checks.yml`. A Mac that was set up with [automatic updates](docs/setup.md#updating) installs each version of `main` that passes them. The updater is in `scripts/updater.ts`.
+GitHub runs the same checks on every pull request and on `main`, as set up in `.github/workflows/checks.yml`. Nothing is installed from there: [`npm run deploy`](docs/setup.md#updating) puts what is in this folder on the frame.
 
 The browser tests need a browser once: `npx playwright install chromium`.
 
-The code is in `src/server` (the hub), `src/web` (the display and the phone page) and `src/shared` (what they have in common). Two addresses help when something is wrong: `/api/state` is what displays receive, and `/api/health` shows the version, the commit and when the weather was last retrieved.
+The code is in `src/server` (the hub), `src/web` (the display and the phone page) and `src/shared` (what they have in common). Two addresses help when something is wrong: `/api/state` is what displays receive, and `/api/health` shows the version, what was deployed and when the weather was last retrieved.
 
 The hub keeps meals, dinners, people and links to calendars in `data/hub.db`, with SQLite. Git ignores that folder, and development uses `data/dev.db` instead. To change what is stored, add an upgrade at the end of the list in `src/server/store.ts`.
 

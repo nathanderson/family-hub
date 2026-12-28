@@ -3,10 +3,10 @@ import { DEV_PORT } from '../shared/dev-port.ts';
 import { buildApp } from './app.ts';
 import { fetchOccurrences } from './calendar-feed.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
+import { deployed } from './deployed.ts';
 import { fetchWeather } from './open-meteo.ts';
 import { localName } from './local-name.ts';
 import { RefreshingCache } from './refreshing-cache.ts';
-import { runningCommit } from './running-commit.ts';
 import { openStore, StoreError, type Store } from './store.ts';
 import { readWebBuild } from './web-build.ts';
 
@@ -65,7 +65,7 @@ const app = buildApp({
   calendars,
   store,
   manageUrl: dev ? 'http://localhost:5173/manage' : `http://${localName()}:${config.port}/manage`,
-  commit: runningCommit(root),
+  deployed: deployed(root),
   ...(dev ? {} : { web: readWebBuild(join(root, 'dist')) }),
   logger: true,
 });

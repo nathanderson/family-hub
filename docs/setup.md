@@ -147,13 +147,16 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/com.familyhub.hub.plist
 
 If the hub cannot read the file, it stops, says so in its log and leaves the file alone.
 
-## 6. Start and update it automatically
+## 6. Start it automatically
+
+Make the copy that the hub runs from, then the definition of its service:
 
 ```sh
+npm run deploy
 npm run service
 ```
 
-This writes the definitions of two services and prints the commands to install, restart and remove them. One runs the hub, and the other keeps it up to date. Run the install commands for both. They ask for your password because they add system services, but the services themselves run as you.
+The second command prints others to install, restart and remove the service. Run the ones that install it. They ask for your password because they add a system service, but the hub itself runs as you.
 
 Then test the hub:
 
@@ -167,12 +170,6 @@ tail -20 ~/Library/Logs/family-hub.log
 ```
 
 A mistake in `config.json` shows up there. launchd keeps trying, so the hub starts once you fix it.
-
-Test updates by reading their log. It stays empty while there is nothing to do:
-
-```sh
-tail -20 ~/Library/Logs/family-hub-update.log
-```
 
 ## 7. Set up the frame
 
@@ -200,76 +197,57 @@ Names vary between apps. If the app can limit which addresses open, allow only t
 
 ## Updating
 
-With the second service installed, there is nothing to do. When a change is merged into `main` and has passed its checks on GitHub, the Mac installs it within 15 minutes, and the frame loads it within two minutes after that, once nobody is using it. The hub keeps running while the new version is prepared. If a version does not start, the previous one comes back by itself.
-
-This folder is for running the hub. Work on the code in another one, because updates pause while files here are edited or something other than `main` is checked out.
-
-**See what is running.** Compare the `commit` that `http://ADDRESS:8080/api/health` shows with the latest one on GitHub.
-
-**When an update does not arrive,** look at its checks on GitHub first, under Actions. Then read `~/Library/Logs/family-hub-update.log`. Each reason is logged once, not every minute, so the last line still applies.
-
-| The log says | What to do |
-| --- | --- |
-| Waiting for its checks | Wait. They take a few minutes. |
-| Did not pass its checks | Merge a correction. |
-| Updates are paused | The same line says why, and how to resume. |
-| Could not be reached | Nothing. The Mac tries again when it has a connection. |
-| Could not be prepared, or started | Read the reason below that line. |
-| Has to be installed by hand | Follow the steps below. The folder has changes that are not on GitHub, or the history there was rewritten. |
-| The installed definition is out of date | Run `npm run service` and repeat the install commands. |
-
-**Try a failed version again.** A version that failed is left out until another is merged. If the cause was on this Mac, such as a setting in `config.json`, correct it and run this in the hub's folder:
+Put what is in this folder on the frame, whichever branch it is on:
 
 ```sh
-node scripts/update.ts --retry
+npm run deploy
 ```
 
-**When a version needs a new setting,** add it to `config.json` before you merge. Leave settings that are no longer needed until the new version has run for a while, because the previous one may still need them.
+It needs no password. The command builds a copy in `live`, tries it with a copy of the data, and then restarts the hub with it. The frame loads it within two minutes, once nobody is using it. If the new version does not build or start, the hub goes on with the one it has, and the command says why.
 
-**Copies of the data.** Before each update, the data is copied to `data/backups`, which keeps the last five copies whose names start with `before`. They are on the same disk, so keep making copies elsewhere too, as in section 5. A file whose name starts with `replaced` holds what a failed version had made of the data. You can delete it.
+The hub runs only from `live`. You can edit files here and switch branches, and nothing changes on the frame until you deploy. Changes that you have not committed are deployed too.
 
-**After upgrading Node.js,** restart the hub:
-
-```sh
-sudo launchctl kickstart -k system/com.familyhub.hub
-```
-
-If it does not come back, run `npm run service` again and repeat the install commands, in case Node has moved. If the Mac's firewall is on, repeat the two firewall commands in section 2 as well, because it treats each version as a new program.
-
-**Updating by hand.** Without the second service, or when the log asks for it:
+To install the latest version from GitHub:
 
 ```sh
-sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
+git switch main
 git pull
-npm ci
-npm run build
+npm run deploy
+```
+
+**See what is running.** `http://ADDRESS:8080/api/health` shows the branch and commit under `deployed`.
+
+**When a version needs a new setting,** add it to `config.json` before you deploy. Leave settings that are no longer needed until the new version has run for a while, because the previous one may still need them.
+
+**Copies of the data.** Each deploy first copies the data to `data/backups`. It keeps the last five copies, and the last one from before each change to how data is stored. They are on the same disk, so keep making copies elsewhere too, as in section 5.
+
+**After changing `config.json` or upgrading Node.js,** restart the hub:
+
+```sh
 sudo launchctl kickstart -k system/com.familyhub.hub
 ```
 
-Restart the hub straight after building.
+If it does not come back after upgrading Node.js, run `npm run service` again and repeat the install commands, in case Node has moved. If the Mac's firewall is on, repeat the two firewall commands in section 2 as well, because it treats each version as a new program.
 
 **The first time you update to a version with people,** check `config.json` first: two calendars can't have the same name. Then add the family, as in section 4. Until you do, every event is without a color. Calendars no longer need a `"color"`, but keep those you have until you are sure that you won't go back, because earlier versions don't start without them.
 
 ## Going back to an earlier version
 
-The simplest way is to revert the pull request on GitHub and merge that. It installs like any other change.
-
-To go back on the Mac itself, find the commit you want with `git log --oneline`, then:
+If the version you want has `npm run deploy`, check it out and deploy it. Find it with `git log --oneline`:
 
 ```sh
 git checkout COMMIT
-npm ci
-npm run build
-sudo launchctl kickstart -k system/com.familyhub.hub
+npm run deploy
 ```
 
-Updates pause until you return to `main`. `config.json` and what the family has entered are left alone. If the log says that the stored data is from a newer version, go back to a copy from before the update, as in section 5. The ones in `data/backups` work too. Versions from before people need a `"color"` for each calendar in `config.json`: `coral`, `lime`, `green`, `teal`, `violet` or `pink`.
+`config.json` and what the family has entered are left alone. If the command says that the stored data is from a newer version, it also names the copy from before that. Put that copy in place as in section 5, but deploy before you start the hub again. What the family entered after the copy was made is lost.
 
-To return to the version you had, and let updates go on from there:
+A version from before `npm run deploy` needs the command from `main`:
 
 ```sh
-git switch main
-npm ci
-npm run build
-sudo launchctl kickstart -k system/com.familyhub.hub
+git checkout COMMIT
+git checkout main -- scripts
+node scripts/deploy.ts
 ```
+
+To return, use `git switch --force main`, which also discards other edits, and deploy again. Versions from before people need a `"color"` for each calendar in `config.json`: `coral`, `lime`, `green`, `teal`, `violet` or `pink`.
