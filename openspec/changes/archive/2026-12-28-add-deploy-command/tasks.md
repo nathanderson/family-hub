@@ -10,4 +10,4 @@
 ## 2. On the Mac mini
 
 - [x] 2.1 Deploy, install the hub's service again and remove the updater's (needs the owner); verify the health check names the branch
-- [ ] 2.2 Deploy again without a password; verify the frame loads the version and the family's data is as it was
+- [x] 2.2 Deploy again without a password; verify the frame loads the version and the family's data is as it was
