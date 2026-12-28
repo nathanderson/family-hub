@@ -48,7 +48,10 @@ test('renames a meal on the days that have it', () => {
   const id = idOf(store, 'Tacoes');
   store.setDinner('2026-12-25', id);
   expect(store.renameMeal(id, 'Tacos')).toBe(true);
-  expect(store.dinners('2026-12-25', '2026-12-25')[0]!.meal).toEqual({ id, name: 'Tacos' });
+  expect(store.dinners('2026-12-25', '2026-12-25')[0]!.meal).toEqual({
+    id,
+    name: 'Tacos',
+  });
   expect(store.renameMeal(id, 'TACOS')).toBe(true);
   expect(store.renameMeal(id + 1, 'Nothing')).toBe(false);
 });
@@ -147,14 +150,114 @@ test('unlinks the calendars of a person who is removed, and no others', () => {
   store.linkCalendar('Soccer', 1);
   store.linkCalendar('School', 1);
   store.linkCalendar('School', 2);
-  store.removePerson(1);
-  store.removePerson(1);
+  store.removePerson(1, '2026-12-28');
+  store.removePerson(1, '2026-12-28');
   const personOf = store.calendarLinks();
   expect([personOf('Soccer'), personOf('School')]).toEqual([undefined, 2]);
   expect(store.people().map(({ name }) => name)).toEqual(['Colby']);
   store.unlinkCalendar('School');
   store.unlinkCalendar('School');
   expect(store.calendarLinks()('School')).toBeUndefined();
+});
+
+const trash = {
+  name: 'Take out the trash',
+  personIds: [] as number[],
+  turns: null as 'week' | null,
+  turnsFrom: '2026-12-29',
+  partOfDay: null,
+  schedule: { every: 'week' as const, weeks: 2, on: ['tue' as const] },
+  carryOver: true,
+  startsOn: '2026-12-29',
+};
+
+test('adds chores to data that has meals, dinners, people and links', () => {
+  const path = newPath().replace('data/hub.db', 'old.db');
+  const old = new DatabaseSync(path);
+  old.exec(`${UPGRADES[0]}; ${UPGRADES[1]}; PRAGMA user_version = 2;
+    INSERT INTO meal (id, name, key) VALUES (3, 'Tacos', 'tacos');
+    INSERT INTO dinner VALUES ('2026-12-25', 3);
+    INSERT INTO person VALUES (2, 'Reese', 'reese', 'lime');
+    INSERT INTO calendar_link VALUES ('soccer', 2);`);
+  old.close();
+  const store = openStore(path);
+  expect(names(store)).toEqual(['Tacos']);
+  expect(store.dinners('2026-12-25', '2026-12-25')).toHaveLength(1);
+  expect(store.people()).toEqual([{ id: 2, name: 'Reese', color: 'lime' }]);
+  expect(store.calendarLinks()('Soccer')).toBe(2);
+  expect(store.chores()).toEqual([]);
+  store.addChore({ ...trash, personIds: [2] });
+  store.close();
+  const again = openStore(path);
+  expect(again.chores()).toEqual([{ ...trash, id: 1, personIds: [2] }]);
+  again.close();
+});
+
+test('changes and removes a chore, with its completions', () => {
+  const store = openStore(':memory:');
+  store.addChore(trash);
+  const changed = {
+    ...trash,
+    name: 'Trash',
+    partOfDay: 'evening' as const,
+    carryOver: false,
+  };
+  expect(store.changeChore(1, changed)).toBe(true);
+  expect(store.changeChore(2, changed)).toBe(false);
+  expect(store.chores()).toEqual([{ ...changed, id: 1 }]);
+  store.completeChore(1, { dueOn: '2026-12-29', since: '2026-12-29', completedOn: '2026-12-29' });
+  store.removeChore(1);
+  store.removeChore(1);
+  expect(store.chores()).toEqual([]);
+  // A new chore can get the same id, and must not start out as done.
+  store.addChore(trash);
+  expect(store.completions().size).toBe(0);
+});
+
+test('gives the latest completion, and the one before after undoing it', () => {
+  const store = openStore(':memory:');
+  store.addChore(trash);
+  const first = { dueOn: '2026-12-29', since: '2026-12-15', completedOn: '2026-12-31' };
+  const second = { dueOn: '2027-01-12', since: '2027-01-12', completedOn: '2027-01-12' };
+  store.completeChore(1, second);
+  store.completeChore(1, first);
+  store.completeChore(1, { ...second, completedOn: '2027-01-13' });
+  expect(store.completions().get(1)).toEqual(second);
+  store.uncompleteChore(1, second.dueOn);
+  store.uncompleteChore(1, second.dueOn);
+  expect(store.completions().get(1)).toEqual(first);
+});
+
+test('leaves the chores of a person who is removed to anyone', () => {
+  const store = openStore(':memory:');
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  store.addPerson({ name: 'Colby', color: 'green' });
+  store.linkCalendar('Soccer', 1);
+  store.addChore({ ...trash, name: 'A', personIds: [1] });
+  store.addChore({ ...trash, name: 'B', personIds: [2] });
+  store.removePerson(1, '2026-12-28');
+  expect(store.chores().map(({ name, personIds }) => [name, personIds])).toEqual([
+    ['A', []],
+    ['B', [2]],
+  ]);
+});
+
+test('keeps the order of turns, and goes on without a person who is removed', () => {
+  const store = openStore(':memory:');
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  store.addPerson({ name: 'Colby', color: 'green' });
+  store.addPerson({ name: 'Noa', color: 'violet' });
+  const inTurns = { ...trash, schedule: { every: 'day' as const }, turns: 'week' as const };
+  store.addChore({ ...inTurns, personIds: [3, 1, 2] });
+  expect(store.chores()).toEqual([{ ...inTurns, id: 1, personIds: [3, 1, 2] }]);
+  store.changeChore(1, { ...inTurns, personIds: [2, 3, 1] });
+  expect(store.chores()[0]!.personIds).toEqual([2, 3, 1]);
+  store.removePerson(3, '2026-12-29');
+  expect(store.chores()[0]).toMatchObject({ personIds: [2, 1], turns: 'week' });
+  store.removePerson(2, '2026-12-29');
+  expect(store.chores()[0]).toMatchObject({ personIds: [1], turns: null });
+  store.removePerson(1, '2026-12-29');
+  expect(store.chores()[0]).toMatchObject({ personIds: [], turns: null });
 });
 
 test('changes nothing when an upgrade fails halfway', () => {
@@ -235,8 +338,12 @@ test('has every saved change after the hub is killed', async () => {
   };
 
   const first = await start();
-  const { meals } = await first.ask<ManageState>('POST', '/api/meals', { name: 'Tacos' });
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format();
+  const { meals } = await first.ask<ManageState>('POST', '/api/meals', {
+    name: 'Tacos',
+  });
+  const date = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+  }).format();
   await first.ask('PUT', `/api/dinners/${date}`, { mealId: meals[0]!.id });
   await first.kill();
 

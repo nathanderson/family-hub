@@ -8,11 +8,12 @@ Regular jobs such as feeding the dog and taking out the trash are easy to forget
 
 - Add chores that repeat daily, on chosen weekdays (every week or every few weeks), or monthly, and chores that happen once.
 - Let a chore name a family member, shown with their color, or be left for anyone.
+- Let several people take turns with a chore, in an order, with turns that last one time, a week, two weeks or a month.
 - Show today's chores on the home screen and on a new Chores screen, and check them off or undo that with a touch.
 - Let each chore either start fresh the next day or stay on the list as overdue until it is done.
 - Manage chores on the phone page, in a section beside meals, people and calendars.
 
-Not included: points or rewards, taking turns, reminders, a history or statistics view, showing chores on phones to check off, adding chores on the frame, and sign-in.
+Not included: points or rewards, swapping a single turn, reminders, a history or statistics view, showing chores on phones to check off, adding chores on the frame, and sign-in.
 
 ## Capabilities
 

@@ -33,8 +33,9 @@
 }
 
 .sections a {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 52px;
+  padding: 0 4px;
   border-radius: var(--radius-sm);
   color: var(--ink-muted);
   text-decoration: none;
@@ -70,6 +71,7 @@
 }
 
 .page input[type='text'],
+.page input[type='date'],
 .page select {
   box-sizing: border-box;
   flex: 1;
@@ -92,10 +94,12 @@
 }
 
 .page input[type='text']:focus,
+.page input[type='date']:focus,
 .page select:focus-visible,
 .page a:focus-visible,
 .page button:focus-visible,
-.colors label:has(:focus-visible) {
+.colors label:has(:focus-visible),
+.radios label:has(:focus-visible) {
   outline: 3px solid var(--rain);
   outline-offset: 1px;
 }
@@ -278,8 +282,9 @@
   background: var(--ground);
 }
 
-/* Out of sight, over the whole label, so that touching any of it chooses the color. */
-.colors input {
+/* Out of sight, over the whole label, so that touching any of it chooses it. */
+.colors input,
+.radios input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -334,4 +339,166 @@
   top: 15px;
   stroke-width: 4;
   color: var(--ink-muted);
+}
+
+.page .choice.plain select {
+  padding-left: var(--space-2);
+}
+
+.edit.chore {
+  gap: 18px;
+}
+
+.add + .edit,
+.explanation + .edit {
+  margin-top: 20px;
+}
+
+.field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* iOS centers dates and lets them grow past the form. */
+.page input[type='date'] {
+  flex: none;
+  width: 100%;
+  appearance: none;
+  color-scheme: dark;
+  text-align: left;
+}
+
+.page input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.group legend {
+  padding: 0 0 var(--space-1);
+}
+
+.turns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.page .turns button {
+  padding: 8px 12px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page .turns button[aria-pressed='true'],
+.page .radios label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.turns b {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  border-radius: var(--radius-full);
+  background: var(--ink);
+  color: var(--ground);
+  font: var(--text-phone-label);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.page .days button {
+  padding: 0;
+  font: var(--text-phone-label);
+}
+
+.page .days button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  text-decoration: underline 3px;
+  text-underline-offset: 4px;
+}
+
+.page .wrong button {
+  border-color: var(--coral);
+}
+
+.radios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.page .radios label {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink-muted);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.circle {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink-muted);
+  border-radius: var(--radius-full);
+}
+
+:checked + .circle {
+  border: 7px solid var(--ink);
+}
+
+.page .plan {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--ground);
+}
+
+.summary {
+  display: block;
+  font: var(--text-phone-label);
+  color: var(--ink-muted);
+}
+
+.summary .dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -1px;
 }

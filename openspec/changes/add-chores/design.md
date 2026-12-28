@@ -25,11 +25,12 @@ The display polls `GET /api/state` every 30 seconds and applies date rules itsel
 
 ### Data
 
-A schema upgrade adds two tables. `person` already exists:
+A schema upgrade adds three tables. `person` already exists:
 
 ```
-chore       id, name, person_id?, part_of_day?, schedule (JSON), carry_over, starts_on
-completion  chore_id, due_on, completed_at      primary key (chore_id, due_on)
+chore         id, name, turns?, turns_from, part_of_day?, schedule (JSON), carry_over, starts_on
+chore_person  chore_id, person_id, position           primary key (chore_id, person_id)
+completion    chore_id, due_on, since, completed_on   primary key (chore_id, due_on)
 ```
 
 A schedule is one of:
@@ -41,9 +42,23 @@ A schedule is one of:
 { "every": "once", "date": "2027-01-05" }
 ```
 
-`starts_on` anchors "every 2 weeks" and moves to today when the schedule changes, which is what clears overdue days. For schedules of every 2 weeks or more, the page asks for the first date.
+`starts_on` anchors "every 2 weeks" and moves to today when the schedule changes, which is what clears overdue days. For schedules of every 2 weeks or more, the page asks for the first date. `starts_on` also moves to the next due date when a chore changes from starting fresh to carrying over, so that days it had dropped do not turn up as overdue.
 
-Removing a chore removes its completions. Removing a person clears `person_id` on their chores, in the transaction that removes the person, so those chores are for anyone.
+Removing a chore removes its completions. Removing a person takes them off their chores in the transaction that removes the person. A chore without people is for anyone.
+
+### Turns are worked out from the date
+
+A chore has a list of people. Two or more take turns, and `turns` is `chore`, `week`, `twoWeeks` or `month`. The person for a due date is the number of turns since `turns_from`, modulo the number of people. Nothing is stored when a turn passes, so an outage cannot upset the order.
+
+- Weeks start on Sunday, as they do for "every 2 weeks".
+- `turns_from` is the first due date after the turns are set, so the first person always gets the first turn.
+- Only turns at least as long as the time between due dates are offered. A chore every 2 weeks with weekly turns would always fall to the same one of two people.
+- An overdue chore belongs to the person of `overdueSince`. `since` on the completion keeps that when it is done. The next turn goes by the calendar, so someone else's turn may pass while it is overdue.
+- `/api/manage` lists the people starting with whoever is next. Saving the same order leaves the turns alone, and any other order starts with its first person.
+
+*Alternative:* one chore for each person, every 3 weeks. It needs no code, but takes three entries for one job, and all of them have to be changed when someone joins or leaves.
+
+*Trade-off:* changing the order while a chore is overdue can change whose it is.
 
 ### The hub works out what is due
 
@@ -52,10 +67,10 @@ Pure functions take a schedule, a start date, the completions and a date, and an
 `/api/state` gains:
 
 ```
-chores: { date, manageable: boolean, items: [{ id, dueOn, name, person?, partOfDay?, overdueSince?, done }] }
+chores: { date, exist: boolean, listed: [{ id, dueOn, name, personId, partOfDay, overdueSince, done }] }
 ```
 
-`manageable` is false until a chore exists, which separates "none set up" from "none today". `person` is the id of one of the people that `/api/state` already lists.
+`exist` is false until a chore is set up, which separates "none set up" from "none today". `personId`, `partOfDay` and `overdueSince` are null when there is none. `personId` is whose turn it is, as the id of one of the people that `/api/state` already lists.
 
 The display compares `date` with its own date. When they differ, as after midnight during an outage, it shows that chores are unavailable instead of yesterday's list.
 
@@ -85,7 +100,7 @@ Chores joins the row of sections that `add-family-members` introduced.
 
 ## Migration Plan
 
-1. Deploy. The hub adds the new tables to `data/hub.db` on first start.
+1. Run `npm run deploy`. It copies the data to `data/backups`, and the new version adds the tables when it starts.
 2. Open the phone page and add chores.
 
-To roll back, restore the copy of `data/hub.db` made before updating, because the earlier version refuses data from a newer one. The setup guide's backup step covers making that copy.
+To roll back, follow "Going back to an earlier version" in the setup guide and restore the copy that the deploy made, because the earlier version refuses data from a newer one. Chores added since then are lost.

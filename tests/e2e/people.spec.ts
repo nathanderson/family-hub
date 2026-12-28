@@ -259,7 +259,7 @@ for (const width of [360, 430]) {
         for (let i = 0; i < times; i++) await page.keyboard.press(key);
       };
       await expect(page.getByLabel('Add a meal')).toBeVisible();
-      await press('Tab', 2);
+      await press('Tab', 3);
       const people = page.getByRole('link', { name: 'People' });
       await expect(people).toBeFocused();
       await expect(people).toHaveCSS('outline-style', 'solid');

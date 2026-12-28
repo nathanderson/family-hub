@@ -1,0 +1,216 @@
+.icon {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The whole row is one control. */
+.chore {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80px;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chore.brief {
+  padding: 0;
+}
+
+.chore:active {
+  background: var(--surface);
+}
+
+.circle {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border: 5px solid;
+  border-radius: var(--radius-full);
+  color: var(--ground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.circle .icon,
+.progress .icon {
+  stroke-width: 5.5;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.chore[aria-pressed='true'] .name {
+  color: var(--ink-muted);
+}
+
+.brief .name,
+.part,
+.overdue > span,
+.person {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part,
+.overdue,
+.person,
+.progress {
+  font: var(--text-label);
+}
+
+.part,
+.progress {
+  color: var(--ink-muted);
+}
+
+.overdue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.overdue .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.person {
+  flex-shrink: 0;
+  max-width: 32%;
+}
+
+.samples {
+  position: absolute;
+  visibility: hidden;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.more {
+  min-height: var(--touch-min);
+  padding: 0 20px 0 32px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-label);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.more:active {
+  background: var(--line);
+}
+
+.more .icon {
+  color: var(--ink-muted);
+}
+
+.screen {
+  flex: 1;
+  min-height: 0;
+  padding: 40px var(--space-5) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.heading {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.heading h1 {
+  margin: 0;
+  font: var(--text-heading);
+}
+
+.groups {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.groups h2 {
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--line);
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list .item {
+  border-bottom: 2px solid var(--line);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.message h2,
+.message p {
+  margin: 0;
+}
+
+.message h2 {
+  font: var(--text-body);
+}
+
+.message p {
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+
+.message .address {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

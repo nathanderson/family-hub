@@ -87,6 +87,53 @@ export interface Dinner {
   meal: Meal;
 }
 
+export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** When a chore is due. All dates are YYYY-MM-DD, in the household's time zone. */
+export type Schedule =
+  | { every: 'day' }
+  | { every: 'week'; weeks: number; on: Weekday[] }
+  /** In a month without that day, the last one counts. */
+  | { every: 'month'; day: number }
+  | { every: 'once'; date: string };
+
+export const PARTS_OF_DAY = ['morning', 'afternoon', 'evening'] as const;
+export type PartOfDay = (typeof PARTS_OF_DAY)[number];
+
+/** How long a turn lasts: one time that the chore is due, a week, two weeks or a month. */
+export const TURNS = ['chore', 'week', 'twoWeeks', 'month'] as const;
+export type Turns = (typeof TURNS)[number];
+
+export interface Chore {
+  id: number;
+  name: string;
+  /** Nobody when it is for anyone. Several take turns in this order. */
+  personIds: Person['id'][];
+  /** Null unless several people take turns. */
+  turns: Turns | null;
+  /** The first person's turn includes this date. */
+  turnsFrom: string;
+  /** Null when it is for any time. */
+  partOfDay: PartOfDay | null;
+  schedule: Schedule;
+  /** Whether it stays listed as overdue until it is done, or is dropped when its day ends. */
+  carryOver: boolean;
+  /** It is never due before this. With several weeks between, this is in one that counts. */
+  startsOn: string;
+}
+
+/** A chore as the display lists it for a day. */
+export interface ListedChore extends Pick<Chore, 'id' | 'name' | 'partOfDay'> {
+  /** Whose turn it is, or null when it is for anyone. */
+  personId: Person['id'] | null;
+  /** The latest date it was due, which checking it off names. */
+  dueOn: string;
+  /** The first date that was missed, if any. */
+  overdueSince: string | null;
+  done: boolean;
+}
+
 export interface HubState {
   version: string;
   settings: Settings;
@@ -99,7 +146,15 @@ export interface HubState {
   meals: Meal[];
   /** Those planned for the same days that events cover. */
   dinners: Dinner[];
-  /** Where phones on the home network can manage the meals. */
+  chores: {
+    /** The day they are for. The display must not present them as another day's. */
+    date: string;
+    /** Whether any have been set up, due or not. */
+    exist: boolean;
+    /** By part of the day, then by name. */
+    listed: ListedChore[];
+  };
+  /** Where phones on the home network can manage the lists. */
   manageUrl: string;
 }
 
@@ -110,13 +165,17 @@ export interface ManageState {
   people: Person[];
   /** Those in the configuration, each with the person it is linked to. */
   calendars: { name: string; personId: number | null }[];
+  /** In alphabetical order. People who take turns start with whoever is next. */
+  chores: Chore[];
+  /** The date in the household's time zone. */
+  today: string;
 }
 
 /** Why the hub did not do as asked, in words for the person who asked. */
 export interface Refusal {
   message: string;
   /** The entry to correct, if that is the reason. */
-  field?: 'name' | 'color';
+  field?: 'name' | 'color' | 'person' | 'turns' | 'schedule' | 'days' | 'date' | 'partOfDay' | 'carryOver';
 }
 
 export interface Health {

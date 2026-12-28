@@ -70,3 +70,9 @@ export function shortDate(date: string): string {
   const { month, day } = format('UTC', { month: 'short', day: 'numeric' }, Date.parse(date));
   return `${month} ${day}`;
 }
+
+/** A YYYY-MM-DD date without its year, such as "December 25". */
+export function longDate(date: string): string {
+  const { month, day } = format('UTC', { month: 'long', day: 'numeric' }, Date.parse(date));
+  return `${month} ${day}`;
+}

@@ -5,6 +5,10 @@ export function addDays(date: string, count: number): string {
   return new Date(Date.parse(date) + count * DAY).toISOString().slice(0, 10);
 }
 
+/** How many days one date is after another. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+
 const WEEK = 7;
 
 /** The dates of the week that starts on a date. */

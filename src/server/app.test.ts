@@ -71,6 +71,7 @@ test('sends settings and weather, and never the coordinates', async () => {
     people: [],
     meals: [],
     dinners: [],
+    chores: { date: expect.any(String), exist: false, listed: [] },
     manageUrl,
   });
   expect(state.headers['cache-control']).toBe('no-store');
@@ -206,12 +207,18 @@ test('says whose events are, with people and links added after the calendars wer
     start: '2026-12-25',
     end: '2026-12-26',
   });
-  const feed = (...latest: ReturnType<typeof event>[]) => ({ latest, lastSuccess: new Date() });
+  const feed = (...latest: ReturnType<typeof event>[]) => ({
+    latest,
+    lastSuccess: new Date(),
+  });
   const store = openStore(':memory:');
   const app = build({
     store,
     calendars: [
-      { name: 'Family', feed: feed(event('Reese & Colby dentist'), event('Movie night')) },
+      {
+        name: 'Family',
+        feed: feed(event('Reese & Colby dentist'), event('Movie night')),
+      },
       { name: 'Work', feed: feed(event('Reese dentist')) },
       { name: 'Travel', feed: feed(event('Reese dentist'), event('Flight')) },
     ],
@@ -234,6 +241,6 @@ test('says whose events are, with people and links added after the calendars wer
   // On two calendars, and only the second is linked.
   store.linkCalendar('Travel', 3);
   expect(await whose()).toMatchObject({ 'Reese dentist': [3], Flight: [3] });
-  store.removePerson(3);
+  store.removePerson(3, '2026-12-28');
   expect(await whose()).toMatchObject({ 'Reese dentist': [2], Flight: [] });
 });

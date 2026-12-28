@@ -82,7 +82,7 @@ test('moves between sections, and back', async () => {
   await show('');
   const current = () => document.querySelector('[aria-current="page"]')!.textContent;
   expect([heading(), current()]).toEqual(['Meals', 'Meals']);
-  for (const name of ['People', 'Calendars']) {
+  for (const name of ['Chores', 'People', 'Calendars']) {
     await act(async () => { window.location.hash = screen.getByRole<HTMLAnchorElement>('link', { name }).hash; });
     await settle();
     expect([heading(), current()]).toEqual([name, name]);
@@ -92,7 +92,7 @@ test('moves between sections, and back', async () => {
   expect(heading()).toBe('People');
 });
 
-test.each([['people', 'People'], ['calendars', 'Calendars'], ['meals', 'Meals'], ['chairs', 'Meals']])(
+test.each([['chores', 'Chores'], ['people', 'People'], ['calendars', 'Calendars'], ['meals', 'Meals'], ['chairs', 'Meals']])(
   'opens #%s at %s',
   async (section, name) => {
     await show(section);
@@ -319,7 +319,7 @@ test('goes back to the saved link when a new one could not be saved', async () =
   expect(alert()).toContain('Not saved');
   expect(shown('Family')).toBe('Nathan');
   online = true;
-  store.removePerson(2);
+  store.removePerson(2, '2026-12-28');
   await link('Family', 'Reese');
   expect(alert()).toBe('That person is no longer in the list.');
   expect(shown('Family')).toBe('Nathan');
