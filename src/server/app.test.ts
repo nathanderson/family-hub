@@ -87,11 +87,17 @@ test('reports health with and without weather', async () => {
   expect((await app.inject('/api/health')).json()).toEqual({
     status: 'ok',
     version: 'development',
+    commit: null,
     weather: { lastRetrievedAt: null },
     calendars: [],
   });
   source.latest = weather;
   expect((await app.inject('/api/health')).json().weather.lastRetrievedAt).toBe(weather.fetchedAt);
+});
+
+test('reports the commit it is running', async () => {
+  const commit = 'a'.repeat(40);
+  expect((await build({ commit }).inject('/api/health')).json().commit).toBe(commit);
 });
 
 test('serves the display with the right caching and its own version', async () => {
