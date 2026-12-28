@@ -42,7 +42,7 @@
 - [x] 7.1 Rename chores to tasks in the screens, code, API and stored data; verify a test upgrades data with chores, turns and completions, and that a copy of the family's data upgrades without losses
 - [x] 7.2 Add tasks without a due date, and leave finished one-time tasks out of the phone page; verify tests cover listing, checking off, undoing, the next day, and the phone form
 - [x] 7.3 Offer days of the week as a choice of when a task is due; verify a test sets up a task for Sunday evenings with turns, and browser tests pass at both phone widths
-- [ ] 7.4 Update the design system and the screen designs to say tasks
+- [x] 7.4 Update the design system and the screen designs to say tasks
 
 ## Workflow follow-up
 
