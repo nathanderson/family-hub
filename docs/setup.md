@@ -124,20 +124,22 @@ An event on several calendars belongs to the people of all those that are linked
 
 **See one person's week.** Our Week lists everyone at the bottom. Touch a name to see only that person's events, and touch it again to see everyone's. The frame also goes back to everyone's when it returns to Home.
 
-## 5. Plan dinners and chores
+## 5. Plan dinners and tasks
 
 **List your meals on a phone.** Open the phone page from section 4, which starts with Meals.
 
 **Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. When a meal is removed from the list, days that already have it keep it.
 
-**Set up chores on a phone.** On the phone page, touch Chores and then Add a chore. A chore is due every day, on chosen weekdays every week or every few weeks, on a day of the month, or once. Above the buttons, the form repeats all of it in words, with the next date.
+**Set up tasks on a phone.** On the phone page, touch Tasks and then Add a task. Choose when it is due: on a date, every day, on days of the week, or every month. A task can also have no due date, and then it stays on the list until it is done. Above the buttons, the form repeats all of it in words, with the next date.
 
 - **Who does it** can be one person, anyone, or several who take turns. For turns, touch people in their order. Weekly turns change on Sunday, and monthly ones on the 1st.
-- **If it isn't done that day,** a chore is dropped and starts fresh, or it stays on the list as overdue. An overdue chore stays with whoever missed it, even when the next person's turn has started.
+- **If it isn't done that day,** a task is dropped and starts fresh, or it stays on the list as overdue. An overdue task stays with whoever missed it, even when the next person's turn has started.
 
-**Check chores off on the frame.** Home and the Chores screen list what is due today. Touch a chore when it is done, and touch it again to undo that. Phones can't check chores off.
+For example, to have the kids take turns with the trash on Sunday evenings, choose "On days of the week", Sunday, Evening and then "Take turns".
 
-**Back it up.** The meals, dinners, chores, people and links are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
+**Check tasks off on the frame.** Home and the Tasks screen list what is due today and what has no due date. Touch a task when it is done, and touch it again to undo that. Phones can't check tasks off.
+
+**Back it up.** The meals, dinners, tasks, people and links are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
 
 ```sh
 sqlite3 data/hub.db ".backup $HOME/family-hub-$(date +%F).db"
@@ -238,7 +240,7 @@ If it does not come back after upgrading Node.js, run `npm run service` again an
 
 **The first time you update to a version with people,** check `config.json` first: two calendars can't have the same name. Then add the family, as in section 4. Until you do, every event is without a color. Calendars no longer need a `"color"`, but keep those you have until you are sure that you won't go back, because earlier versions don't start without them.
 
-**The first time you update to a version with chores,** nothing needs to be set up first. Home looks the same until you add a chore, except that the number of events that don't fit is now beside "Today". Earlier versions can't read the data after this update, so going back needs the copy that the deploy made, as below.
+**The first time you update to a version with tasks,** nothing needs to be set up first. Chores from the version before become tasks, with their turns. Home looks the same until you add a task, except that the number of events that don't fit is now beside "Today". Earlier versions can't read the data after this update, so going back needs the copy that the deploy made, as below.
 
 ## Going back to an earlier version
 

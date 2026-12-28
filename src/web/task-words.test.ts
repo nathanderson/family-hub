@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import type { Chore, Schedule, Turns } from '../shared/api.ts';
-import { ordinal, planText, scheduleText, whenText } from './chore-words.ts';
+import type { Task, Schedule, Turns } from '../shared/api.ts';
+import { ordinal, planText, scheduleText, whenText } from './task-words.ts';
 import { samplePeople } from './test-data.ts';
 
 const today = '2026-12-28';
-const plan = (schedule: Schedule, changes: Partial<Chore> = {}) =>
+const plan = (schedule: Schedule, changes: Partial<Task> = {}) =>
   planText(
     {
       name: 'Trash',
@@ -51,7 +51,7 @@ test('says the next date', () => {
 });
 
 test.each<[Turns, string]>([
-  ['chore', 'Reese next, then Colby, then Noa.'],
+  ['time', 'Reese next, then Colby, then Noa.'],
   ['week', 'Reese this week, then Colby, then Noa. Turns change on Sunday.'],
   ['twoWeeks', 'Reese next, then Colby, then Noa. Turns change every second Sunday.'],
   ['month', 'Reese next, then Colby, then Noa. Turns change on the 1st.'],

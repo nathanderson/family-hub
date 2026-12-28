@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
-import type { ListedChore, Person } from '../shared/api.ts';
+import type { ListedTask, Person } from '../shared/api.ts';
 import { daysFrom } from '../shared/days.ts';
 import { AboutScreen } from './AboutScreen.tsx';
-import { ChoresScreen, toggleChore } from './Chores.tsx';
+import { TasksScreen, toggleTask } from './Tasks.tsx';
 import { DayScreen } from './DayScreen.tsx';
 import { chooseDinner, DinnerScreen } from './Dinner.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -27,7 +27,7 @@ function Display({ page, reload }: Props) {
   const open = useCallback((view: View) => {
     setView(view);
     // Whoever opens Our Week next expects to see everything.
-    if (['home', 'about', 'chores'].includes(view.name)) setChosen(null);
+    if (['home', 'about', 'tasks'].includes(view.name)) setChosen(null);
   }, []);
   const isIdle = useIdle(useCallback(() => open({ name: 'home' }), [open]));
   const { hub, change, notSaved } = useHub(page, reload, isIdle);
@@ -43,14 +43,14 @@ function Display({ page, reload }: Props) {
   // Forgotten once removed, because the hub may give the same number to someone new.
   if (chosen !== null && !person) setChosen(null);
   const props = { state: hub.state, lastUpdate: hub.lastUpdate, now, onOpen: open };
-  const choresProps = {
+  const tasksProps = {
     ...props,
-    onToggle: (chore: ListedChore) => change(toggleChore(chore)),
+    onToggle: (task: ListedTask) => change(toggleTask(task)),
   };
   const weekProps = { ...props, person, onPerson: setChosen };
   const screen = () => {
-    if (view.name === 'home') return <Home {...choresProps} />;
-    if (view.name === 'chores') return <ChoresScreen {...choresProps} />;
+    if (view.name === 'home') return <Home {...tasksProps} />;
+    if (view.name === 'tasks') return <TasksScreen {...tasksProps} />;
     if (view.name === 'about') return <AboutScreen {...props} />;
     // A day left open at midnight may no longer be one of the week's.
     const days = daysFrom(localDate(now, hub.state.settings.timeZone));

@@ -1,4 +1,4 @@
-import type { Calendar, CalendarEvent, HubState, ListedChore, Person, Weather } from '../shared/api.ts';
+import type { Calendar, CalendarEvent, HubState, ListedTask, Person, Weather } from '../shared/api.ts';
 
 /** 10:42 AM on Friday, December 25 in New York, as on the designed screens. */
 export const NOW = Date.parse('2026-12-25T15:42:00Z');
@@ -27,7 +27,7 @@ export function sampleState(changes: Partial<HubState> = {}): HubState {
     people: [],
     meals: [],
     dinners: [],
-    chores: { date: '2026-12-25', exist: false, listed: [] },
+    tasks: { date: '2026-12-25', exist: false, listed: [] },
     manageUrl: 'http://family-hub.local:5173/manage',
     ...changes,
   };
@@ -104,27 +104,28 @@ export function sampleWeather(changes: Partial<Weather> = {}): Weather {
   };
 }
 
-/** Chores for Christmas Day: two for the morning, one of them done, and one that is overdue. */
-export const sampleChores = (): ListedChore[] => {
-  const chore = (id: number, name: string, changes: Partial<ListedChore> = {}): ListedChore => ({
+/** Tasks for Christmas Day: two for the morning, one of them done, and one that is overdue. */
+export const sampleTasks = (): ListedTask[] => {
+  const task = (id: number, name: string, changes: Partial<ListedTask> = {}): ListedTask => ({
     id,
     name,
     personId: null,
     partOfDay: null,
     dueOn: '2026-12-25',
+    undated: false,
     overdueSince: null,
     done: false,
     ...changes,
   });
   return [
-    chore(1, 'Feed the dog', { personId: 3, partOfDay: 'morning', done: true }),
-    chore(2, 'Make beds', { partOfDay: 'morning' }),
-    chore(3, 'Feed the dog', { personId: 5, partOfDay: 'evening' }),
-    chore(4, 'Take out the trash', {
+    task(1, 'Feed the dog', { personId: 3, partOfDay: 'morning', done: true }),
+    task(2, 'Make beds', { partOfDay: 'morning' }),
+    task(3, 'Feed the dog', { personId: 5, partOfDay: 'evening' }),
+    task(4, 'Take out the trash', {
       personId: 2,
       dueOn: '2026-12-22',
       overdueSince: '2026-12-22',
     }),
-    chore(5, 'Water the plants'),
+    task(5, 'Water the plants'),
   ];
 };

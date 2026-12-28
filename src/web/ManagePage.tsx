@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ComponentT
 import type { ManageState } from '../shared/api.ts';
 import { ask } from './ask.ts';
 import { CalendarsSection } from './CalendarsSection.tsx';
-import { ChoresSection } from './ChoresSection.tsx';
+import { TasksSection } from './TasksSection.tsx';
 import { CHECK_WIFI, ProblemText, type SectionProps } from './manage-parts.tsx';
 import styles from './ManagePage.module.css';
 import { MealsSection } from './MealsSection.tsx';
@@ -11,7 +11,7 @@ import { PeopleSection } from './PeopleSection.tsx';
 /** The first opens when the address names none, as the one on the display does. */
 const SECTIONS: { name: string; label: string; Section: ComponentType<SectionProps> }[] = [
   { name: 'meals', label: 'Meals', Section: MealsSection },
-  { name: 'chores', label: 'Chores', Section: ChoresSection },
+  { name: 'tasks', label: 'Tasks', Section: TasksSection },
   { name: 'people', label: 'People', Section: PeopleSection },
   { name: 'calendars', label: 'Calendars', Section: CalendarsSection },
 ];

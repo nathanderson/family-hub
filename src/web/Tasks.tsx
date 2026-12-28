@@ -1,44 +1,45 @@
 import { useState } from 'react';
-import { PARTS_OF_DAY, type HubState, type ListedChore, type Person } from '../shared/api.ts';
+import { PARTS_OF_DAY, type HubState, type ListedTask, type Person } from '../shared/api.ts';
 import { daysBetween } from '../shared/days.ts';
-import styles from './Chores.module.css';
+import styles from './Tasks.module.css';
 import type { Change } from './hub.ts';
 import { localDate, longDate, weekdayOf } from './local-time.ts';
 import { connectionNotice, Screen, type ScreenProps } from './Screen.tsx';
 
-export interface ChoresProps extends ScreenProps {
-  onToggle: (chore: ListedChore) => void;
+export interface TasksProps extends ScreenProps {
+  onToggle: (task: ListedTask) => void;
 }
 
-const isSame = (a: ListedChore, b: ListedChore) => a.id === b.id && a.dueOn === b.dueOn;
+const isSame = (a: ListedTask, b: ListedTask) => a.id === b.id && a.dueOn === b.dueOn;
 
-/** Marks a chore as done, or a done one as not done. */
-export function toggleChore(chore: ListedChore): Change {
-  const done = !chore.done;
+/** Marks a task as done, or a done one as not done. */
+export function toggleTask(task: ListedTask): Change {
+  const done = !task.done;
   return {
-    path: `/api/chores/${chore.id}/completions/${chore.dueOn}`,
+    path: `/api/tasks/${task.id}/completions/${task.dueOn}`,
     method: done ? 'PUT' : 'DELETE',
     apply: (state) => ({
       ...state,
-      chores: {
-        ...state.chores,
-        listed: state.chores.listed.map((other) =>
-          isSame(other, chore) ? { ...other, done } : other,
+      tasks: {
+        ...state.tasks,
+        listed: state.tasks.listed.map((other) =>
+          isSame(other, task) ? { ...other, done } : other,
         ),
       },
     }),
-    failure: 'Chore was not saved. Try again.',
+    failure: 'Task was not saved. Try again.',
   };
 }
 
-/** Today's chores, or null when the hub has not said yet what is due today. */
-export const choresToday = ({ chores, settings }: HubState, now: number): ListedChore[] | null =>
-  chores.date === localDate(now, settings.timeZone) ? chores.listed : null;
+/** Today's tasks, or null when the hub has not said yet what is due today. */
+export const tasksToday = ({ tasks, settings }: HubState, now: number): ListedTask[] | null =>
+  tasks.date === localDate(now, settings.timeZone) ? tasks.listed : null;
 
-/** Overdue chores first, then the others that are left to do, then those that are done. */
-const byUrgency = (chores: ListedChore[]) => {
-  const rank = ({ done, overdueSince }: ListedChore) => (done ? 2 : overdueSince ? 0 : 1);
-  return chores.toSorted((a, b) => rank(a) - rank(b));
+/** Overdue tasks first, then the others for today, those without a date, and those that are done. */
+const byUrgency = (tasks: ListedTask[]) => {
+  const rank = ({ done, undated, overdueSince }: ListedTask) =>
+    done ? 3 : undated ? 2 : overdueSince ? 0 : 1;
+  return tasks.toSorted((a, b) => rank(a) - rank(b));
 };
 
 const HOLD_MS = 10_000;
@@ -47,12 +48,12 @@ const HOLD_MS = 10_000;
  * The order for Home. After a touch, every row keeps its place for a while, so that nothing moves
  * under the finger and a second touch undoes the first.
  */
-export function useHomeOrder(chores: ListedChore[], now: number) {
-  const [held, setHeld] = useState<{ order: ListedChore[]; until: number } | null>(null);
-  let order = byUrgency(chores);
+export function useHomeOrder(tasks: ListedTask[], now: number) {
+  const [held, setHeld] = useState<{ order: ListedTask[]; until: number } | null>(null);
+  let order = byUrgency(tasks);
   if (held && now < held.until) {
-    const place = (chore: ListedChore) => {
-      const index = held.order.findIndex((other) => isSame(other, chore));
+    const place = (task: ListedTask) => {
+      const index = held.order.findIndex((other) => isSame(other, task));
       return index < 0 ? Infinity : index;
     };
     order = order.toSorted((a, b) => (place(a) === place(b) ? 0 : place(a) - place(b)));
@@ -81,29 +82,29 @@ const sinceText = (date: string, today: string) =>
   daysBetween(date, today) < 6 ? weekdayOf(date) : longDate(date);
 
 interface RowProps {
-  chore: ListedChore;
+  task: ListedTask;
   people: Person[];
   today: string;
   /** On Home, long names are cut off, and the part of the day is not a heading. */
   brief?: boolean;
-  onToggle: (chore: ListedChore) => void;
+  onToggle: (task: ListedTask) => void;
 }
 
 /** Whether a row on Home has a second line, which makes it taller. */
-export const hasDetail = ({ done, overdueSince, partOfDay }: ListedChore) =>
+export const hasDetail = ({ done, overdueSince, partOfDay }: ListedTask) =>
   Boolean((!done && overdueSince) || partOfDay);
 
-export function ChoreRow({ chore, people, today, brief = false, onToggle }: RowProps) {
-  const { name, done, overdueSince, partOfDay, personId } = chore;
+export function TaskRow({ task, people, today, brief = false, onToggle }: RowProps) {
+  const { name, done, overdueSince, partOfDay, personId } = task;
   const person = people.find(({ id }) => id === personId);
   const color = person ? `var(--${person.color})` : 'var(--ink-muted)';
   return (
     <li className={styles.item}>
       <button
         type="button"
-        className={`${styles.chore} ${brief ? styles.brief : ''}`}
+        className={`${styles.task} ${brief ? styles.brief : ''}`}
         aria-pressed={done}
-        onClick={() => onToggle(chore)}
+        onClick={() => onToggle(task)}
       >
         <span
           className={styles.circle}
@@ -137,7 +138,7 @@ export function SampleRows() {
   return (
     <ul className={styles.samples} aria-hidden="true">
       {[1, 2].map((lines) => (
-        <li key={lines} className={`${styles.chore} ${styles.brief}`}>
+        <li key={lines} className={`${styles.task} ${styles.brief}`}>
           <span className={styles.text}>
             <span className={styles.name}>0</span>
             {lines === 2 && <span className={styles.part}>0</span>}
@@ -148,22 +149,22 @@ export function SampleRows() {
   );
 }
 
-/** How far the family is with today's chores. */
-export function Progress({ chores }: { chores: ListedChore[] | null }) {
-  const done = chores?.filter((chore) => chore.done).length;
+/** How far the family is with today's tasks. */
+export function Progress({ tasks }: { tasks: ListedTask[] | null }) {
+  const done = tasks?.filter((task) => task.done).length;
   return (
     <span className={styles.progress}>
-      {!chores ? (
+      {!tasks ? (
         'Unavailable'
-      ) : chores.length === 0 ? (
+      ) : tasks.length === 0 ? (
         'None today'
-      ) : done === chores.length ? (
+      ) : done === tasks.length ? (
         <>
           <Icon name="done" />
           All done
         </>
       ) : (
-        `${done} of ${chores.length} done`
+        `${done} of ${tasks.length} done`
       )}
     </span>
   );
@@ -184,46 +185,49 @@ export function MoreButton({ count, of, onClick }: { count: number; of: string; 
   );
 }
 
-export function ChoresScreen({ state, lastUpdate, now, onOpen, onToggle }: ChoresProps) {
-  const { settings, people, chores, manageUrl } = state;
-  const listed = choresToday(state, now);
+export function TasksScreen({ state, lastUpdate, now, onOpen, onToggle }: TasksProps) {
+  const { settings, people, tasks, manageUrl } = state;
+  const listed = tasksToday(state, now);
   const today = localDate(now, settings.timeZone);
   return (
-    <Screen name="chores" onOpen={onOpen} notice={connectionNotice(lastUpdate, now, settings)}>
+    <Screen name="tasks" onOpen={onOpen} notice={connectionNotice(lastUpdate, now, settings)}>
       <div className={styles.screen}>
         <header className={styles.heading}>
-          <h1>Chores</h1>
-          {chores.exist && listed && listed.length > 0 && <Progress chores={listed} />}
+          <h1>Tasks</h1>
+          {tasks.exist && listed && listed.length > 0 && <Progress tasks={listed} />}
         </header>
-        {!chores.exist ? (
+        {!tasks.exist ? (
           <div className={styles.message}>
-            <h2>No chores yet</h2>
+            <h2>No tasks yet</h2>
             <p>Add them on a phone on the home Wi-Fi, at this address:</p>
             <p className={styles.address}>{manageUrl}</p>
           </div>
         ) : !listed ? (
           <div className={styles.message}>
-            <h2>Today’s chores are unavailable</h2>
+            <h2>Today’s tasks are unavailable</h2>
             <p>They come back when the hub answers.</p>
           </div>
         ) : listed.length === 0 ? (
           <div className={styles.message}>
-            <h2>No chores today</h2>
+            <h2>No tasks today</h2>
           </div>
         ) : (
-          <div className={styles.groups} data-testid="chores">
-            {[...PARTS_OF_DAY, null].map((part) => {
-              const group = listed.filter(({ partOfDay }) => partOfDay === part);
+          <div className={styles.groups} data-testid="tasks">
+            {[...PARTS_OF_DAY, null, 'undated' as const].map((part) => {
+              const group = listed.filter((task) =>
+                part === 'undated' ? task.undated : !task.undated && task.partOfDay === part,
+              );
               if (group.length === 0) return null;
-              const name = part ? capitalized(part) : 'Any time';
+              const name =
+                part === 'undated' ? 'No due date' : part ? capitalized(part) : 'Any time today';
               return (
                 <section key={name} aria-label={name}>
                   <h2>{name}</h2>
                   <ul className={styles.list}>
-                    {group.map((chore) => (
-                      <ChoreRow
-                        key={`${chore.id} ${chore.dueOn}`}
-                        chore={chore}
+                    {group.map((task) => (
+                      <TaskRow
+                        key={`${task.id} ${task.dueOn}`}
+                        task={task}
                         people={people}
                         today={today}
                         onToggle={onToggle}

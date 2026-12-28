@@ -71,7 +71,7 @@ test('sends settings and weather, and never the coordinates', async () => {
     people: [],
     meals: [],
     dinners: [],
-    chores: { date: expect.any(String), exist: false, listed: [] },
+    tasks: { date: expect.any(String), exist: false, listed: [] },
     manageUrl,
   });
   expect(state.headers['cache-control']).toBe('no-store');
@@ -97,7 +97,7 @@ test('reports health with and without weather', async () => {
 });
 
 test('reports what was deployed', async () => {
-  const deployed = 'add-chores 3a4100b';
+  const deployed = 'add-tasks 3a4100b';
   expect((await build({ deployed }).inject('/api/health')).json().deployed).toBe(deployed);
 });
 

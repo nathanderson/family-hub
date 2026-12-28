@@ -82,7 +82,7 @@ test('moves between sections, and back', async () => {
   await show('');
   const current = () => document.querySelector('[aria-current="page"]')!.textContent;
   expect([heading(), current()]).toEqual(['Meals', 'Meals']);
-  for (const name of ['Chores', 'People', 'Calendars']) {
+  for (const name of ['Tasks', 'People', 'Calendars']) {
     await act(async () => { window.location.hash = screen.getByRole<HTMLAnchorElement>('link', { name }).hash; });
     await settle();
     expect([heading(), current()]).toEqual([name, name]);
@@ -92,7 +92,7 @@ test('moves between sections, and back', async () => {
   expect(heading()).toBe('People');
 });
 
-test.each([['chores', 'Chores'], ['people', 'People'], ['calendars', 'Calendars'], ['meals', 'Meals'], ['chairs', 'Meals']])(
+test.each([['tasks', 'Tasks'], ['people', 'People'], ['calendars', 'Calendars'], ['meals', 'Meals'], ['chairs', 'Meals']])(
   'opens #%s at %s',
   async (section, name) => {
     await show(section);

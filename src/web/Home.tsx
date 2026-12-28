@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { ListedChore, Settings } from '../shared/api.ts';
+import type { ListedTask, Settings } from '../shared/api.ts';
 import {
-  ChoreRow,
-  choresToday,
+  TaskRow,
+  tasksToday,
   hasDetail,
   MoreButton,
   Progress,
   SampleRows,
   useHomeOrder,
-  type ChoresProps,
-} from './Chores.tsx';
+  type TasksProps,
+} from './Tasks.tsx';
 import { columns, EventList, NoCalendars, Quiet } from './Events.tsx';
 import { viewWeather } from './freshness.ts';
 import styles from './Home.module.css';
@@ -77,18 +77,18 @@ function rowsThatFit({ heights, gap }: Rows, space: number): number {
   return count;
 }
 
-/** Gives events and chores half of the space each, and what one does not need to the other. */
-export function shareSpace(space: number, events: Rows, chores: Rows): [number, number] {
-  const shown = rowsThatFit(events, Math.max(space / 2, space - heightOf(chores)));
+/** Gives events and tasks half of the space each, and what one does not need to the other. */
+export function shareSpace(space: number, events: Rows, tasks: Rows): [number, number] {
+  const shown = rowsThatFit(events, Math.max(space / 2, space - heightOf(tasks)));
   const used = heightOf({ ...events, heights: events.heights.slice(0, shown) });
-  return [shown, rowsThatFit(chores, space - used)];
+  return [shown, rowsThatFit(tasks, space - used)];
 }
 
 /** Measures the lists, because Android's font size setting changes how tall their rows are. */
-function useSharedSpace(events: number, chores: ListedChore[]) {
+function useSharedSpace(events: number, tasks: ListedTask[]) {
   const lists = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState<[number, number]>([events, chores.length]);
-  const lines = chores.map((chore) => (hasDetail(chore) ? 2 : 1)).join('');
+  const [visible, setVisible] = useState<[number, number]>([events, tasks.length]);
+  const lines = tasks.map((task) => (hasDetail(task) ? 2 : 1)).join('');
   useLayoutEffect(() => {
     const update = () => {
       const all = lists.current!;
@@ -105,11 +105,11 @@ function useSharedSpace(events: number, chores: ListedChore[]) {
         ? { heights: Array<number>(events).fill(row.offsetHeight), gap: gapOf(row.parentElement) }
         : { heights: [find('events')!.offsetHeight], gap: 0 };
       const samples = all.querySelectorAll<HTMLElement>('[aria-hidden] > li');
-      const choreRows = {
+      const taskRows = {
         heights: [...lines].map((count) => samples[Number(count) - 1]!.offsetHeight),
-        gap: gapOf(find('chores')),
+        gap: gapOf(find('tasks')),
       };
-      setVisible(shareSpace(space, eventRows, choreRows));
+      setVisible(shareSpace(space, eventRows, taskRows));
     };
     update();
     const observer = new ResizeObserver(update);
@@ -117,21 +117,21 @@ function useSharedSpace(events: number, chores: ListedChore[]) {
     for (const title of lists.current!.querySelectorAll('h2')) observer.observe(title);
     return () => observer.disconnect();
   }, [events, lines]);
-  return { lists, events: Math.min(visible[0], events), chores: Math.min(visible[1], chores.length) };
+  return { lists, events: Math.min(visible[0], events), tasks: Math.min(visible[1], tasks.length) };
 }
 
-type TodayProps = Pick<ChoresProps, 'state' | 'now' | 'onOpen' | 'onToggle'>;
+type TodayProps = Pick<TasksProps, 'state' | 'now' | 'onOpen' | 'onToggle'>;
 
 function Today({ state, now, onOpen, onToggle }: TodayProps) {
   const { settings, calendars, events, people } = state;
   const today = localDate(now, settings.timeZone);
   const left = eventsLeft(now, events, settings.timeZone);
   const covered = isCovered(today, calendars, settings.timeZone);
-  const due = choresToday(state, now);
+  const due = tasksToday(state, now);
   const { order, hold } = useHomeOrder(due ?? [], now);
   const visible = useSharedSpace(left.length, order);
   const hiddenEvents = left.length - visible.events;
-  const hiddenChores = order.length - visible.chores;
+  const hiddenTasks = order.length - visible.tasks;
   return (
     <div ref={visible.lists} className={styles.lists}>
       <section className={styles.section} aria-labelledby="today">
@@ -160,31 +160,31 @@ function Today({ state, now, onOpen, onToggle }: TodayProps) {
           )}
         </div>
       </section>
-      {state.chores.exist && (
-        <section className={styles.section} aria-labelledby="chores">
+      {state.tasks.exist && (
+        <section className={styles.section} aria-labelledby="tasks">
           <header>
-            <h2 id="chores">Chores</h2>
-            {hiddenChores > 0 ? (
+            <h2 id="tasks">Tasks</h2>
+            {hiddenTasks > 0 ? (
               <MoreButton
-                count={hiddenChores}
-                of="chores today"
-                onClick={() => onOpen({ name: 'chores' })}
+                count={hiddenTasks}
+                of="tasks today"
+                onClick={() => onOpen({ name: 'tasks' })}
               />
             ) : (
-              <Progress chores={due} />
+              <Progress tasks={due} />
             )}
           </header>
-          <ul className={styles.chores} data-list="chores">
-            {order.slice(0, visible.chores).map((chore) => (
-              <ChoreRow
-                key={`${chore.id} ${chore.dueOn}`}
-                chore={chore}
+          <ul className={styles.tasks} data-list="tasks">
+            {order.slice(0, visible.tasks).map((task) => (
+              <TaskRow
+                key={`${task.id} ${task.dueOn}`}
+                task={task}
                 people={people}
                 today={today}
                 brief
-                onToggle={(chore) => {
+                onToggle={(task) => {
                   hold();
-                  onToggle(chore);
+                  onToggle(task);
                 }}
               />
             ))}
@@ -196,7 +196,7 @@ function Today({ state, now, onOpen, onToggle }: TodayProps) {
   );
 }
 
-export function Home({ state, lastUpdate, now, onOpen, onToggle }: ChoresProps) {
+export function Home({ state, lastUpdate, now, onOpen, onToggle }: TasksProps) {
   const { settings, weather, calendars } = state;
   const view = viewWeather(weather, now, settings.timeZone);
   const old = outOfDate(calendars, now);

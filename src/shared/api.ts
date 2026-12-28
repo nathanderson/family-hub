@@ -90,22 +90,24 @@ export interface Dinner {
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-/** When a chore is due. All dates are YYYY-MM-DD, in the household's time zone. */
+/** When a task is due. All dates are YYYY-MM-DD, in the household's time zone. */
 export type Schedule =
   | { every: 'day' }
   | { every: 'week'; weeks: number; on: Weekday[] }
   /** In a month without that day, the last one counts. */
   | { every: 'month'; day: number }
-  | { every: 'once'; date: string };
+  | { every: 'once'; date: string }
+  /** Listed every day until it is done. */
+  | { every: 'undated' };
 
 export const PARTS_OF_DAY = ['morning', 'afternoon', 'evening'] as const;
 export type PartOfDay = (typeof PARTS_OF_DAY)[number];
 
-/** How long a turn lasts: one time that the chore is due, a week, two weeks or a month. */
-export const TURNS = ['chore', 'week', 'twoWeeks', 'month'] as const;
+/** How long a turn lasts: one time that the task is due, a week, two weeks or a month. */
+export const TURNS = ['time', 'week', 'twoWeeks', 'month'] as const;
 export type Turns = (typeof TURNS)[number];
 
-export interface Chore {
+export interface Task {
   id: number;
   name: string;
   /** Nobody when it is for anyone. Several take turns in this order. */
@@ -123,12 +125,14 @@ export interface Chore {
   startsOn: string;
 }
 
-/** A chore as the display lists it for a day. */
-export interface ListedChore extends Pick<Chore, 'id' | 'name' | 'partOfDay'> {
+/** A task as the display lists it for a day. */
+export interface ListedTask extends Pick<Task, 'id' | 'name' | 'partOfDay'> {
   /** Whose turn it is, or null when it is for anyone. */
   personId: Person['id'] | null;
   /** The latest date it was due, which checking it off names. */
   dueOn: string;
+  /** Whether it has no due date. `dueOn` is then the day it was set up. */
+  undated: boolean;
   /** The first date that was missed, if any. */
   overdueSince: string | null;
   done: boolean;
@@ -146,13 +150,13 @@ export interface HubState {
   meals: Meal[];
   /** Those planned for the same days that events cover. */
   dinners: Dinner[];
-  chores: {
+  tasks: {
     /** The day they are for. The display must not present them as another day's. */
     date: string;
     /** Whether any have been set up, due or not. */
     exist: boolean;
     /** By part of the day, then by name. */
-    listed: ListedChore[];
+    listed: ListedTask[];
   };
   /** Where phones on the home network can manage the lists. */
   manageUrl: string;
@@ -165,8 +169,8 @@ export interface ManageState {
   people: Person[];
   /** Those in the configuration, each with the person it is linked to. */
   calendars: { name: string; personId: number | null }[];
-  /** In alphabetical order. People who take turns start with whoever is next. */
-  chores: Chore[];
+  /** In alphabetical order, without one-time tasks that are over. People who take turns start with whoever is next. */
+  tasks: Task[];
   /** The date in the household's time zone. */
   today: string;
 }

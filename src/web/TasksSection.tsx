@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   PARTS_OF_DAY,
-  type Chore,
+  type Task,
   type ManageState,
   type PartOfDay,
   type Person,
@@ -10,9 +10,9 @@ import {
   type Turns,
   type Weekday,
 } from '../shared/api.ts';
-import { checkChore, MOST_WEEKS, nextDue, turnsFor } from '../shared/chores.ts';
+import { checkTask, MOST_WEEKS, nextDue, turnsFor } from '../shared/tasks.ts';
 import { ask, Refused } from './ask.ts';
-import { ordinal, planText, WEEKDAY_NAMES, whenText } from './chore-words.ts';
+import { ordinal, planText, WEEKDAY_NAMES, whenText } from './task-words.ts';
 import {
   Icon,
   NameField,
@@ -32,7 +32,7 @@ interface Problem {
 }
 
 const TURN_NAMES: Record<Turns, string> = {
-  chore: 'Every chore',
+  time: 'Every time',
   week: 'Weekly',
   twoWeeks: 'Two weeks',
   month: 'Monthly',
@@ -93,7 +93,7 @@ function Group({ legend, problem, hint, className, children }: GroupProps) {
 
 interface FormProps {
   /** Null to add one. */
-  chore: Chore | null;
+  task: Task | null;
   people: Person[];
   today: string;
   reload: () => Promise<void>;
@@ -101,23 +101,23 @@ interface FormProps {
   onCancel: () => void;
 }
 
-function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProps) {
-  const planned = chore?.schedule;
-  const [name, setName] = useState(chore?.name ?? '');
-  const [who, setWho] = useState(chore?.turns ? 'turns' : String(chore?.personIds[0] ?? 'anyone'));
-  const [order, setOrder] = useState<number[]>(chore?.turns ? chore.personIds : []);
+function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps) {
+  const planned = task?.schedule;
+  const [name, setName] = useState(task?.name ?? '');
+  const [who, setWho] = useState(task?.turns ? 'turns' : String(task?.personIds[0] ?? 'anyone'));
+  const [order, setOrder] = useState<number[]>(task?.turns ? task.personIds : []);
   /** What is null here has not been chosen, and follows from the schedule. */
-  const [pickedTurns, setPickedTurns] = useState<Turns | null>(chore?.turns ?? null);
-  const [pickedCarryOver, setPickedCarryOver] = useState<boolean | null>(chore?.carryOver ?? null);
-  const [pickedStart, setPickedStart] = useState<string | null>(chore?.startsOn ?? null);
-  const [every, setEvery] = useState<Schedule['every']>(planned?.every ?? 'day');
+  const [pickedTurns, setPickedTurns] = useState<Turns | null>(task?.turns ?? null);
+  const [pickedCarryOver, setPickedCarryOver] = useState<boolean | null>(task?.carryOver ?? null);
+  const [pickedStart, setPickedStart] = useState<string | null>(task?.startsOn ?? null);
+  const [every, setEvery] = useState<Schedule['every']>(planned?.every ?? 'undated');
   const [weeks, setWeeks] = useState(planned?.every === 'week' ? planned.weeks : 1);
   const [on, setOn] = useState<Weekday[]>(planned?.every === 'week' ? planned.on : []);
   const [day, setDay] = useState(
     planned?.every === 'month' ? planned.day : Number(today.slice(8)),
   );
   const [date, setDate] = useState(planned?.every === 'once' ? planned.date : today);
-  const [partOfDay, setPartOfDay] = useState<PartOfDay | null>(chore?.partOfDay ?? null);
+  const [partOfDay, setPartOfDay] = useState<PartOfDay | null>(task?.partOfDay ?? null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [removing, setRemoving] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
@@ -145,12 +145,14 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
         ? { every, weeks, on: WEEKDAY_NAMES.map(({ day }) => day).filter((day) => on.includes(day)) }
         : every === 'month'
           ? { every, day }
-          : { every, date };
+          : every === 'once'
+            ? { every, date }
+            : { every };
   const lengths = turnsFor(schedule);
   const canTakeTurns = lengths.length > 0 && people.length > 1;
   const inTurns = who === 'turns' && canTakeTurns;
   const person = people.find(({ id }) => String(id) === who);
-  const suggested = every === 'day' || (every === 'week' && weeks === 1) ? 'week' : 'chore';
+  const suggested = every === 'day' || (every === 'week' && weeks === 1) ? 'week' : 'time';
   const turns = pickedTurns && lengths.includes(pickedTurns) ? pickedTurns : suggested;
   const carryOver = pickedCarryOver ?? every !== 'day';
   const startsOn = pickedStart ?? nextDue({ schedule: { every: 'week', weeks: 1, on }, startsOn: today }, today) ?? today;
@@ -171,11 +173,11 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
     carryOver,
   };
   const check = (input: object) =>
-    checkChore(input, { people, today, ...(chore && { before: chore }) });
+    checkTask(input, { people, today, ...(task && { before: task }) });
   // The name can come last, and the plan is worth reading before that.
   const plan = check({ ...entered, name: 'Any' });
 
-  const path = `/api/chores${chore ? `/${chore.id}` : ''}`;
+  const path = `/api/tasks${task ? `/${task.id}` : ''}`;
   const fail = async (error: unknown) => {
     const { text } = problemOf(error);
     const refused = error instanceof Refused;
@@ -190,8 +192,8 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
       return setProblem({ text, field });
     }
     void once(() =>
-      ask<ManageState>(chore ? 'PUT' : 'POST', path, entered).then(
-        (state) => onSaved(state, `${checked.name} ${chore ? 'saved' : 'added'}`),
+      ask<ManageState>(task ? 'PUT' : 'POST', path, entered).then(
+        (state) => onSaved(state, `${checked.name} ${task ? 'saved' : 'added'}`),
         fail,
       ),
     );
@@ -199,7 +201,7 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
   const remove = () =>
     void once(() =>
       ask<ManageState>('DELETE', path).then(
-        (state) => onSaved(state, `${chore!.name} removed`),
+        (state) => onSaved(state, `${task!.name} removed`),
         fail,
       ),
     );
@@ -207,8 +209,8 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
 
   if (removing) {
     return (
-      <div className={styles.edit} role="group" aria-label={`Remove ${chore!.name}`}>
-        <p ref={question} tabIndex={-1}>{`Remove ${chore!.name}?`}</p>
+      <div className={styles.edit} role="group" aria-label={`Remove ${task!.name}`}>
+        <p ref={question} tabIndex={-1}>{`Remove ${task!.name}?`}</p>
         <p className={styles.explanation}>It leaves the wall display too.</p>
         {problem && <ProblemText problem={{ text: problem.text, inName: false }} />}
         <div className={styles.controls}>
@@ -226,42 +228,113 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
   const dateProblem = inField('date');
   const dateField = (label: string, value: string, set: (value: string) => void) => (
     <div className={styles.field}>
-      <label htmlFor="chore-date">{label}</label>
+      <label htmlFor="task-date">{label}</label>
       <input
-        id="chore-date"
+        id="task-date"
         type="date"
         data-field="date"
         value={value}
         onChange={({ target }) => change(set)(target.value)}
         aria-invalid={dateProblem ? true : undefined}
-        aria-describedby={dateProblem ? 'chore-date-problem' : undefined}
+        aria-describedby={dateProblem ? 'task-date-problem' : undefined}
       />
       {dateProblem && (
-        <ProblemText problem={{ text: dateProblem.text, inName: false }} id="chore-date-problem" />
+        <ProblemText problem={{ text: dateProblem.text, inName: false }} id="task-date-problem" />
       )}
     </div>
   );
   return (
     <form
       ref={form}
-      className={`${styles.edit} ${styles.chore}`}
+      className={`${styles.edit} ${styles.task}`}
       onSubmit={save}
       noValidate
-      aria-label={chore ? `Edit ${chore.name}` : 'Add a chore'}
+      aria-label={task ? `Edit ${task.name}` : 'Add a task'}
     >
       <div className={styles.field}>
         <NameField
-          id="chore-name"
+          id="task-name"
           label="Name"
           value={name}
           onChange={change(setName)}
           problem={nameProblem}
           field={nameField}
         />
-        {nameProblem && <ProblemText problem={nameProblem} id="chore-name-problem" />}
+        {nameProblem && <ProblemText problem={nameProblem} id="task-name-problem" />}
       </div>
       <Choice
-        id="chore-who"
+        id="task-every"
+        label="When"
+        value={every}
+        options={[
+          ['undated', 'No due date'],
+          ['once', 'Once, on a date'],
+          ['day', 'Every day'],
+          ['week', 'On days of the week'],
+          ['month', 'Every month'],
+        ]}
+        onChange={changeSchedule(setEvery)}
+      />
+      {every === 'week' && (
+        <>
+          <Group legend="On these days" problem={inField('days')} className={styles.days}>
+            {WEEKDAY_NAMES.map(({ day, name }, i) => (
+              <button
+                key={day}
+                type="button"
+                data-field={i === 0 ? 'days' : undefined}
+                aria-label={name}
+                aria-pressed={on.includes(day)}
+                onClick={() =>
+                  changeSchedule(setOn)(
+                    on.includes(day) ? on.filter((other) => other !== day) : [...on, day],
+                  )
+                }
+              >
+                {name.slice(0, 2)}
+              </button>
+            ))}
+          </Group>
+          <Choice
+            id="task-weeks"
+            label="Repeat"
+            value={String(weeks)}
+            options={Array.from({ length: MOST_WEEKS }, (_, i) => [
+              String(i + 1),
+              i === 0 ? 'Every week' : `Every ${i + 1} weeks`,
+            ])}
+            onChange={changeSchedule((value) => setWeeks(Number(value)))}
+          />
+          {weeks > 1 && dateField('First date', startsOn, setPickedStart)}
+        </>
+      )}
+      {every === 'month' && (
+        <Choice
+          id="task-day"
+          label="Day of the month"
+          value={String(day)}
+          options={Array.from({ length: 31 }, (_, i) => [
+            String(i + 1),
+            i < 28 ? ordinal(i + 1) : `${ordinal(i + 1)}, or the last day`,
+          ])}
+          onChange={changeSchedule((value) => setDay(Number(value)))}
+        />
+      )}
+      {every === 'once' && dateField('Date', date, setDate)}
+      {every !== 'undated' && (
+        <Choice
+          id="task-part"
+          label="Part of the day"
+          value={partOfDay ?? 'any'}
+          options={[
+            ['any', 'Any time'],
+            ...PARTS_OF_DAY.map((part) => [part, part[0]!.toUpperCase() + part.slice(1)] as const),
+          ]}
+          onChange={change((value) => setPartOfDay(value === 'any' ? null : value))}
+        />
+      )}
+      <Choice
+        id="task-who"
         label="Who does it"
         value={inTurns ? 'turns' : person ? who : 'anyone'}
         color={inTurns ? undefined : person?.color}
@@ -302,7 +375,7 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
             })}
           </Group>
           <Choice
-            id="chore-turns"
+            id="task-turns"
             label="Change turns"
             value={turns}
             options={lengths.map((length) => [length, TURN_NAMES[length]])}
@@ -313,91 +386,25 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
       {!inTurns && inField('person') && (
         <ProblemText problem={{ text: problem!.text, inName: false }} />
       )}
-      <Choice
-        id="chore-every"
-        label="How often"
-        value={every}
-        options={[
-          ['day', 'Every day'],
-          ['week', 'Weekly'],
-          ['month', 'Monthly'],
-          ['once', 'Once'],
-        ]}
-        onChange={changeSchedule(setEvery)}
-      />
-      {every === 'week' && (
-        <>
-          <Choice
-            id="chore-weeks"
-            label="Repeat"
-            value={String(weeks)}
-            options={Array.from({ length: MOST_WEEKS }, (_, i) => [
-              String(i + 1),
-              i === 0 ? 'Every week' : `Every ${i + 1} weeks`,
-            ])}
-            onChange={changeSchedule((value) => setWeeks(Number(value)))}
-          />
-          <Group legend="On these days" problem={inField('days')} className={styles.days}>
-            {WEEKDAY_NAMES.map(({ day, name }, i) => (
-              <button
-                key={day}
-                type="button"
-                data-field={i === 0 ? 'days' : undefined}
-                aria-label={name}
-                aria-pressed={on.includes(day)}
-                onClick={() =>
-                  changeSchedule(setOn)(
-                    on.includes(day) ? on.filter((other) => other !== day) : [...on, day],
-                  )
-                }
-              >
-                {name.slice(0, 2)}
-              </button>
-            ))}
-          </Group>
-          {weeks > 1 && dateField('First date', startsOn, setPickedStart)}
-        </>
+      {every !== 'undated' && (
+        <Group legend="If it isn’t done that day" className={styles.radios}>
+          {[
+            { value: false, text: 'Drop it and start fresh' },
+            { value: true, text: 'Keep it as overdue until it’s done' },
+          ].map(({ value, text }) => (
+            <label key={text}>
+              <input
+                type="radio"
+                name="carry-over"
+                checked={carryOver === value}
+                onChange={() => change(setPickedCarryOver)(value)}
+              />
+              <span className={styles.circle} />
+              <span>{text}</span>
+            </label>
+          ))}
+        </Group>
       )}
-      {every === 'month' && (
-        <Choice
-          id="chore-day"
-          label="Day of the month"
-          value={String(day)}
-          options={Array.from({ length: 31 }, (_, i) => [
-            String(i + 1),
-            i < 28 ? ordinal(i + 1) : `${ordinal(i + 1)}, or the last day`,
-          ])}
-          onChange={changeSchedule((value) => setDay(Number(value)))}
-        />
-      )}
-      {every === 'once' && dateField('Date', date, setDate)}
-      <Choice
-        id="chore-part"
-        label="Part of the day"
-        value={partOfDay ?? 'any'}
-        options={[
-          ['any', 'Any time'],
-          ...PARTS_OF_DAY.map((part) => [part, part[0]!.toUpperCase() + part.slice(1)] as const),
-        ]}
-        onChange={change((value) => setPartOfDay(value === 'any' ? null : value))}
-      />
-      <Group legend="If it isn’t done that day" className={styles.radios}>
-        {[
-          { value: false, text: 'Drop it and start fresh' },
-          { value: true, text: 'Keep it as overdue until it’s done' },
-        ].map(({ value, text }) => (
-          <label key={text}>
-            <input
-              type="radio"
-              name="carry-over"
-              checked={carryOver === value}
-              onChange={() => change(setPickedCarryOver)(value)}
-            />
-            <span className={styles.circle} />
-            <span>{text}</span>
-          </label>
-        ))}
-      </Group>
       {!('refusal' in plan) && (
         <p className={styles.plan} data-testid="plan">
           {planText(plan, people, today)}
@@ -405,7 +412,7 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
       )}
       <div className={styles.controls}>
         <button type="submit" className={styles.primary}>
-          {chore ? 'Save' : 'Add'}
+          {task ? 'Save' : 'Add'}
         </button>
         <button type="button" onClick={onCancel}>
           Cancel
@@ -414,7 +421,7 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
       {problem && !OWN_MESSAGE.includes(problem.field) && (
         <ProblemText problem={{ text: problem.text, inName: false }} />
       )}
-      {chore && (
+      {task && (
         <button
           type="button"
           className={styles.remove}
@@ -423,15 +430,15 @@ function ChoreForm({ chore, people, today, reload, onSaved, onCancel }: FormProp
             setRemoving(true);
           }}
         >
-          Remove this chore
+          Remove this task
         </button>
       )}
     </form>
   );
 }
 
-function Who({ chore, people }: { chore: Chore; people: Person[] }) {
-  const doing = chore.personIds.flatMap((id) => people.find((person) => person.id === id) ?? []);
+function Who({ task, people }: { task: Task; people: Person[] }) {
+  const doing = task.personIds.flatMap((id) => people.find((person) => person.id === id) ?? []);
   return (
     <>
       {doing.map(({ id, color }) => (
@@ -443,11 +450,11 @@ function Who({ chore, people }: { chore: Chore; people: Person[] }) {
 }
 
 /** What there is to do, how often, and who does it. */
-export function ChoresSection({ state, onState, reload }: SectionProps) {
-  const { chores, people, today } = state;
+export function TasksSection({ state, onState, reload }: SectionProps) {
+  const { tasks, people, today } = state;
   const [done, setDone] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const { editing, heading, edit, close, rowRef } = useEditing(chores);
+  const { editing, heading, edit, close, rowRef } = useEditing(tasks);
   const addButton = useRef<HTMLButtonElement>(null);
   const wasAdding = useRef(false);
   useEffect(() => {
@@ -458,15 +465,16 @@ export function ChoresSection({ state, onState, reload }: SectionProps) {
   return (
     <>
       <h1 ref={heading} tabIndex={-1}>
-        Chores
+        Tasks
       </h1>
       <p className={styles.explanation}>
-        The wall display lists what is due today. Touch a chore there to check it off.
+        The wall display lists what is due today and what has no due date. Touch a task there to
+        check it off.
       </p>
       {adding ? (
-        <ChoreForm
+        <TaskForm
           {...shared}
-          chore={null}
+          task={null}
           onSaved={(state, text) => {
             onState(state);
             setDone(text);
@@ -486,49 +494,49 @@ export function ChoresSection({ state, onState, reload }: SectionProps) {
               setAdding(true);
             }}
           >
-            Add a chore
+            Add a task
           </button>
           <Status done={done} />
         </div>
       )}
-      {!adding && chores.length === 0 && (
+      {!adding && tasks.length === 0 && (
         <div className={styles.empty}>
-          <p>No chores yet</p>
+          <p>No tasks yet</p>
           <p className={styles.explanation}>
-            Add the regular jobs, and who does them. Chores for anyone don’t need a name.
+            Add anything there is to do, once or regularly, and who does it if it isn’t for anyone.
           </p>
         </div>
       )}
-      {!adding && chores.length > 0 && (
+      {!adding && tasks.length > 0 && (
         <ul className={styles.list}>
-          {chores.map((chore) => (
-            <li key={chore.id}>
-              {editing === chore.id ? (
-                <ChoreForm
+          {tasks.map((task) => (
+            <li key={task.id}>
+              {editing === task.id ? (
+                <TaskForm
                   {...shared}
-                  chore={chore}
+                  task={task}
                   onSaved={(state, text) => {
                     onState(state);
                     setDone(text);
-                    close(chore.id);
+                    close(task.id);
                   }}
-                  onCancel={() => close(chore.id)}
+                  onCancel={() => close(task.id)}
                 />
               ) : (
                 <button
                   type="button"
                   className={styles.row}
-                  aria-label={`Edit ${chore.name}, ${whenText(chore)}`}
-                  ref={rowRef(chore.id)}
+                  aria-label={`Edit ${task.name}, ${whenText(task)}`}
+                  ref={rowRef(task.id)}
                   onClick={() => {
                     setDone(null);
-                    edit(chore.id);
+                    edit(task.id);
                   }}
                 >
                   <span>
-                    {chore.name}
+                    {task.name}
                     <span className={styles.summary}>
-                      <Who chore={chore} people={people} /> · {whenText(chore)}
+                      <Who task={task} people={people} /> · {whenText(task)}
                     </span>
                   </span>
                   <Icon name="edit" />

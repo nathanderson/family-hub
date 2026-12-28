@@ -171,7 +171,7 @@ const trash = {
   startsOn: '2026-12-29',
 };
 
-test('adds chores to data that has meals, dinners, people and links', () => {
+test('adds tasks to data that has meals, dinners, people and links', () => {
   const path = newPath().replace('data/hub.db', 'old.db');
   const old = new DatabaseSync(path);
   old.exec(`${UPGRADES[0]}; ${UPGRADES[1]}; PRAGMA user_version = 2;
@@ -185,58 +185,93 @@ test('adds chores to data that has meals, dinners, people and links', () => {
   expect(store.dinners('2026-12-25', '2026-12-25')).toHaveLength(1);
   expect(store.people()).toEqual([{ id: 2, name: 'Reese', color: 'lime' }]);
   expect(store.calendarLinks()('Soccer')).toBe(2);
-  expect(store.chores()).toEqual([]);
-  store.addChore({ ...trash, personIds: [2] });
+  expect(store.tasks()).toEqual([]);
+  store.addTask({ ...trash, personIds: [2] });
   store.close();
   const again = openStore(path);
-  expect(again.chores()).toEqual([{ ...trash, id: 1, personIds: [2] }]);
+  expect(again.tasks()).toEqual([{ ...trash, id: 1, personIds: [2] }]);
   again.close();
 });
 
-test('changes and removes a chore, with its completions', () => {
+test('turns chores into tasks, with their people, turns and completions', () => {
+  const path = newPath().replace('data/hub.db', 'chores.db');
+  const old = new DatabaseSync(path);
+  old.exec(`${UPGRADES[0]}; ${UPGRADES[1]}; ${UPGRADES[2]}; PRAGMA user_version = 3;
+    INSERT INTO person VALUES (2, 'Reese', 'reese', 'lime'), (3, 'Colby', 'colby', 'green');`);
+  const columns = (table: string) =>
+    old.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
+  expect(columns('chore_person')).toContain('chore_id');
+  old.close();
+  // Written by this version, then put back as version 3 had it.
+  const between = new DatabaseSync(path);
+  between.exec(`${UPGRADES[3]}; PRAGMA user_version = 4;`);
+  between.close();
+  const store = openStore(path);
+  const turns = { ...trash, personIds: [3, 2], turns: 'time' as const };
+  store.addTask(turns);
+  const completion = { dueOn: '2026-12-29', since: '2026-12-29', completedOn: '2026-12-30' };
+  store.completeTask(1, completion);
+  store.close();
+  const back = new DatabaseSync(path);
+  back.exec(`UPDATE task SET turns = 'chore' WHERE turns = 'time';
+    ALTER TABLE completion RENAME COLUMN task_id TO chore_id;
+    ALTER TABLE task_person RENAME COLUMN task_id TO chore_id;
+    ALTER TABLE task_person RENAME TO chore_person;
+    ALTER TABLE task RENAME TO chore;
+    PRAGMA user_version = 3;`);
+  back.close();
+  const upgraded = openStore(path);
+  expect(upgraded.tasks()).toEqual([{ ...turns, id: 1 }]);
+  expect(upgraded.completions().get(1)).toEqual(completion);
+  upgraded.removeTask(1);
+  expect(upgraded.completions().size).toBe(0);
+  upgraded.close();
+});
+
+test('changes and removes a task, with its completions', () => {
   const store = openStore(':memory:');
-  store.addChore(trash);
+  store.addTask(trash);
   const changed = {
     ...trash,
     name: 'Trash',
     partOfDay: 'evening' as const,
     carryOver: false,
   };
-  expect(store.changeChore(1, changed)).toBe(true);
-  expect(store.changeChore(2, changed)).toBe(false);
-  expect(store.chores()).toEqual([{ ...changed, id: 1 }]);
-  store.completeChore(1, { dueOn: '2026-12-29', since: '2026-12-29', completedOn: '2026-12-29' });
-  store.removeChore(1);
-  store.removeChore(1);
-  expect(store.chores()).toEqual([]);
-  // A new chore can get the same id, and must not start out as done.
-  store.addChore(trash);
+  expect(store.changeTask(1, changed)).toBe(true);
+  expect(store.changeTask(2, changed)).toBe(false);
+  expect(store.tasks()).toEqual([{ ...changed, id: 1 }]);
+  store.completeTask(1, { dueOn: '2026-12-29', since: '2026-12-29', completedOn: '2026-12-29' });
+  store.removeTask(1);
+  store.removeTask(1);
+  expect(store.tasks()).toEqual([]);
+  // A new task can get the same id, and must not start out as done.
+  store.addTask(trash);
   expect(store.completions().size).toBe(0);
 });
 
 test('gives the latest completion, and the one before after undoing it', () => {
   const store = openStore(':memory:');
-  store.addChore(trash);
+  store.addTask(trash);
   const first = { dueOn: '2026-12-29', since: '2026-12-15', completedOn: '2026-12-31' };
   const second = { dueOn: '2027-01-12', since: '2027-01-12', completedOn: '2027-01-12' };
-  store.completeChore(1, second);
-  store.completeChore(1, first);
-  store.completeChore(1, { ...second, completedOn: '2027-01-13' });
+  store.completeTask(1, second);
+  store.completeTask(1, first);
+  store.completeTask(1, { ...second, completedOn: '2027-01-13' });
   expect(store.completions().get(1)).toEqual(second);
-  store.uncompleteChore(1, second.dueOn);
-  store.uncompleteChore(1, second.dueOn);
+  store.uncompleteTask(1, second.dueOn);
+  store.uncompleteTask(1, second.dueOn);
   expect(store.completions().get(1)).toEqual(first);
 });
 
-test('leaves the chores of a person who is removed to anyone', () => {
+test('leaves the tasks of a person who is removed to anyone', () => {
   const store = openStore(':memory:');
   store.addPerson({ name: 'Reese', color: 'lime' });
   store.addPerson({ name: 'Colby', color: 'green' });
   store.linkCalendar('Soccer', 1);
-  store.addChore({ ...trash, name: 'A', personIds: [1] });
-  store.addChore({ ...trash, name: 'B', personIds: [2] });
+  store.addTask({ ...trash, name: 'A', personIds: [1] });
+  store.addTask({ ...trash, name: 'B', personIds: [2] });
   store.removePerson(1, '2026-12-28');
-  expect(store.chores().map(({ name, personIds }) => [name, personIds])).toEqual([
+  expect(store.tasks().map(({ name, personIds }) => [name, personIds])).toEqual([
     ['A', []],
     ['B', [2]],
   ]);
@@ -248,16 +283,16 @@ test('keeps the order of turns, and goes on without a person who is removed', ()
   store.addPerson({ name: 'Colby', color: 'green' });
   store.addPerson({ name: 'Noa', color: 'violet' });
   const inTurns = { ...trash, schedule: { every: 'day' as const }, turns: 'week' as const };
-  store.addChore({ ...inTurns, personIds: [3, 1, 2] });
-  expect(store.chores()).toEqual([{ ...inTurns, id: 1, personIds: [3, 1, 2] }]);
-  store.changeChore(1, { ...inTurns, personIds: [2, 3, 1] });
-  expect(store.chores()[0]!.personIds).toEqual([2, 3, 1]);
+  store.addTask({ ...inTurns, personIds: [3, 1, 2] });
+  expect(store.tasks()).toEqual([{ ...inTurns, id: 1, personIds: [3, 1, 2] }]);
+  store.changeTask(1, { ...inTurns, personIds: [2, 3, 1] });
+  expect(store.tasks()[0]!.personIds).toEqual([2, 3, 1]);
   store.removePerson(3, '2026-12-29');
-  expect(store.chores()[0]).toMatchObject({ personIds: [2, 1], turns: 'week' });
+  expect(store.tasks()[0]).toMatchObject({ personIds: [2, 1], turns: 'week' });
   store.removePerson(2, '2026-12-29');
-  expect(store.chores()[0]).toMatchObject({ personIds: [1], turns: null });
+  expect(store.tasks()[0]).toMatchObject({ personIds: [1], turns: null });
   store.removePerson(1, '2026-12-29');
-  expect(store.chores()[0]).toMatchObject({ personIds: [], turns: null });
+  expect(store.tasks()[0]).toMatchObject({ personIds: [], turns: null });
 });
 
 test('changes nothing when an upgrade fails halfway', () => {
