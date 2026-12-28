@@ -71,24 +71,32 @@ export const measure = (page: Page) =>
       const style = getComputedStyle(parent);
       if (style.visibility === 'hidden') continue;
       const zoom = parent.currentCSSZoom ?? 1;
-      const text = range.getBoundingClientRect();
-      // The range is as tall as the font's tallest glyphs. The line is what the layout uses.
-      const height = parseFloat(style.lineHeight) * zoom;
-      const top = (text.top + text.bottom - height) / 2;
-      // Text cut off with an ellipsis ends where its element does.
-      const cut = [parent, parent.parentElement!].find(
-        (element) => getComputedStyle(element).textOverflow === 'ellipsis',
-      );
-      const right = Math.min(text.right, cut?.getBoundingClientRect().right ?? Infinity);
-      if (right <= text.left) continue;
-      // Words that did not fit on an event's line are below it, out of sight.
       const line = parent.closest('li');
-      if (line && text.top >= line.getBoundingClientRect().bottom - 1) continue;
-      items.push({
-        name: walker.currentNode.textContent!,
-        size: parseFloat(style.fontSize) * zoom,
-        box: new DOMRect(text.left, top, right - text.left, height),
-      });
+      const height = parseFloat(style.lineHeight) * zoom;
+      // One for each line, because text can start in the middle of one and go on below.
+      const lines = new Map<number, DOMRect>();
+      for (const part of range.getClientRects()) {
+        // Text cut off with an ellipsis has two parts on its line, one within the other.
+        const known = lines.get(part.top);
+        if (!known || part.width > known.width) lines.set(part.top, part);
+      }
+      for (const text of lines.values()) {
+        // It is as tall as the font's tallest glyphs. The line is what the layout uses.
+        const top = (text.top + text.bottom - height) / 2;
+        // Text cut off with an ellipsis ends where its element does.
+        const cut = [parent, parent.parentElement!].find(
+          (element) => getComputedStyle(element).textOverflow === 'ellipsis',
+        );
+        const right = Math.min(text.right, cut?.getBoundingClientRect().right ?? Infinity);
+        if (right <= text.left) continue;
+        // Words that did not fit on an event's line are below it, out of sight.
+        if (line && text.top >= line.getBoundingClientRect().bottom - 1) continue;
+        items.push({
+          name: walker.currentNode.textContent!,
+          size: parseFloat(style.fontSize) * zoom,
+          box: new DOMRect(text.left, top, right - text.left, height),
+        });
+      }
     }
     for (const svg of document.querySelectorAll('#root svg')) {
       if (getComputedStyle(svg).visibility === 'hidden') continue;
@@ -147,8 +155,8 @@ export const widest = {
     })),
   }),
   calendars: [
-    { name: 'Out of date', color: 'pink' as const, lastUpdated: '2026-09-23T15:58:00Z' },
-    { name: `The ${long} calendar`, color: 'coral' as const, lastUpdated: null },
+    { name: 'Out of date', lastUpdated: '2026-09-23T15:58:00Z' },
+    { name: `The ${long} calendar`, lastUpdated: null },
   ],
   events: Array.from({ length: 70 }, (_, i) => {
     const day = Math.floor(i / 10);
@@ -162,6 +170,7 @@ export const widest = {
       allDay: false,
       start: time('00'),
       end: time('30'),
+      people: [],
     };
   }),
 };

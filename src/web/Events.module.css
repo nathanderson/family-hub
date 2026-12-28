@@ -59,13 +59,13 @@
   color: var(--ink-muted);
 }
 
+.everyone {
+  color: var(--ink);
+}
+
 .time,
 .secondTime {
   white-space: nowrap;
-}
-
-.bar {
-  border-radius: var(--radius-full);
 }
 
 .details {
@@ -95,7 +95,7 @@
   padding: 2px 0;
 }
 
-/* The title comes first. The calendar's name follows if all of it fits. If not, it wraps below the
+/* The title comes first. What follows it is shown if all of it fits. If not, it wraps below the
    line, where it is cut off. The time alone decides how tall the line is. */
 .line .details {
   contain: size;

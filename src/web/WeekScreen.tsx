@@ -5,7 +5,9 @@ import { columns, EventList, NoCalendars } from './Events.tsx';
 import { dinnerOn, DinnerRow } from './Dinner.tsx';
 import { viewWeather } from './freshness.ts';
 import { localDate, shortDate, timeText, weekdayOf } from './local-time.ts';
+import { PeopleLegend } from './People.tsx';
 import {
+  eventsOf,
   eventsOn,
   isCovered,
   mostUseful,
@@ -13,7 +15,7 @@ import {
   type DayEvent,
   type OutOfDate,
 } from './schedule.ts';
-import { connectionNotice, Screen, type ScreenProps } from './Screen.tsx';
+import { connectionNotice, Screen, type WeekProps } from './Screen.tsx';
 import { DayWeather } from './Weather.tsx';
 import { fitWeek, type WeekSizes } from './week-fit.ts';
 import styles from './WeekScreen.module.css';
@@ -41,9 +43,18 @@ function Problems({ old, today, settings }: { old: OutOfDate[]; today: string; s
   );
 }
 
-const SAMPLE_CALENDAR = [{ name: '\u00a0', color: 'teal' as const, lastUpdated: null }];
+const SAMPLE_CALENDAR = [{ name: '\u00a0', lastUpdated: null }];
 const SAMPLE_EVENT: DayEvent = {
-  event: { id: '', calendar: 0, title: '\u00a0', place: null, allDay: true, start: '', end: '' },
+  event: {
+    id: '',
+    calendar: 0,
+    title: '\u00a0',
+    place: null,
+    allDay: true,
+    start: '',
+    end: '',
+    people: [],
+  },
   start: null,
   end: null,
 };
@@ -72,7 +83,7 @@ function useSizes(settings: Settings) {
     observer.observe(sample.current!);
     return () => observer.disconnect();
   }, []);
-  const list = { events: [SAMPLE_EVENT], calendars: SAMPLE_CALENDAR, settings };
+  const list = { events: [SAMPLE_EVENT], calendars: SAMPLE_CALENDAR, people: [], settings };
   const samples = (
     <div ref={sample} className={`${styles.samples} ${columns}`} aria-hidden="true">
       <div className={styles.sampleDay}>
@@ -92,8 +103,9 @@ function useSizes(settings: Settings) {
   return { week, sizes, samples };
 }
 
-export function WeekScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
-  const { settings, weather, calendars, events } = state;
+export function WeekScreen({ state, lastUpdate, now, onOpen, person, onPerson }: WeekProps) {
+  const { settings, weather, calendars, people } = state;
+  const events = person ? eventsOf(person, state.events) : state.events;
   const { timeZone } = settings;
   const today = localDate(now, timeZone);
   const view = viewWeather(weather, now, timeZone);
@@ -102,14 +114,14 @@ export function WeekScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
     const all = eventsOn(date, events, timeZone);
     const dinner = dinnerOn(date, state.dinners);
     const isEmpty = isCovered(date, calendars, timeZone);
-    // A dinner already says that something is planned, but not that events could be missing.
-    const quiet =
-      all.length > 0 || calendars.length === 0 || (dinner && isEmpty)
-        ? null
-        : isEmpty
-          ? 'Nothing planned'
-          : 'No events to show';
-    return { date, events: all, dinner, quiet };
+    const quiet = () => {
+      if (all.length > 0 || calendars.length === 0) return null;
+      if (!isEmpty) return 'No events to show';
+      if (person) return `Nothing for ${person.name}`;
+      // A dinner already says that something is planned.
+      return dinner ? null : 'Nothing planned';
+    };
+    return { date, events: all, dinner, quiet: quiet() };
   });
   const { week, sizes, samples } = useSizes(settings);
   // Above a dinner, a note takes the room of an event. Otherwise the day's name is taller.
@@ -121,6 +133,9 @@ export function WeekScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
       name="week"
       onOpen={onOpen}
       notice={connectionNotice(lastUpdate, now, settings)}
+      legend={
+        people.length > 0 && <PeopleLegend people={people} chosen={person} onChoose={onPerson} />
+      }
     >
       <div className={styles.screen}>
         {old.length > 0 && <Problems old={old} today={today} settings={settings} />}
@@ -145,11 +160,16 @@ export function WeekScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
                       events={shown}
                       hidden={all.length - shown.length}
                       calendars={calendars}
+                      people={people}
                       settings={settings}
                       size={fit?.[i]?.detailed === false ? 'line' : 'near'}
                     />
                   )}
-                  {quiet && <p className={styles.quiet}>{quiet}</p>}
+                  {quiet && (
+                    <p className={`${styles.quiet} ${fit?.[i]?.detailed === false ? styles.line : ''}`}>
+                      {quiet}
+                    </p>
+                  )}
                   {dinner && <DinnerRow name={dinner.name} />}
                 </div>
                 <button

@@ -68,6 +68,7 @@ test('sends settings and weather, and never the coordinates', async () => {
     weather,
     calendars: [],
     events: [],
+    people: [],
     meals: [],
     dinners: [],
     manageUrl,
@@ -153,7 +154,6 @@ test('sends working, failing and never-retrieved calendars, and never their addr
   };
   const calendars = Object.keys(answers).map((name) => ({
     name,
-    color: 'teal' as const,
     feed: new RefreshingCache(
       async () => {
         const url = `https://feeds.example/secret-${name}`;
@@ -173,17 +173,17 @@ test('sends working, failing and never-retrieved calendars, and never their addr
   const response = await app.inject('/api/state');
   const state = response.json();
   expect(state.calendars).toEqual([
-    { name: 'family', color: 'teal', lastUpdated: expect.any(String) },
-    { name: 'sports', color: 'teal', lastUpdated: expect.any(String) },
-    { name: 'work', color: 'teal', lastUpdated: null },
-    { name: 'school', color: 'teal', lastUpdated: null },
+    { name: 'family', lastUpdated: expect.any(String) },
+    { name: 'sports', lastUpdated: expect.any(String) },
+    { name: 'work', lastUpdated: null },
+    { name: 'school', lastUpdated: null },
   ]);
   // The invitation is on two calendars, and belongs to the first.
   expect(state.events.length).toBeGreaterThan(0);
   for (const event of state.events) {
     expect(event.calendar).toBe(0);
     expect(Object.keys(event).sort()).toEqual(
-      ['allDay', 'calendar', 'end', 'id', 'place', 'start', 'title'],
+      ['allDay', 'calendar', 'end', 'id', 'people', 'place', 'start', 'title'],
     );
   }
   expect(log).toEqual([
@@ -195,4 +195,45 @@ test('sends working, failing and never-retrieved calendars, and never their addr
   ]);
   const health = (await app.inject('/api/health')).body;
   expect(response.body + health + log.join()).not.toMatch(/secret|feeds\.example|4321|@example/);
+});
+
+test('says whose events are, with people and links added after the calendars were read', async () => {
+  const event = (title: string, key = title) => ({
+    key,
+    title,
+    place: null,
+    allDay: true,
+    start: '2026-12-25',
+    end: '2026-12-26',
+  });
+  const feed = (...latest: ReturnType<typeof event>[]) => ({ latest, lastSuccess: new Date() });
+  const store = openStore(':memory:');
+  const app = build({
+    store,
+    calendars: [
+      { name: 'Family', feed: feed(event('Reese & Colby dentist'), event('Movie night')) },
+      { name: 'Work', feed: feed(event('Reese dentist')) },
+      { name: 'Travel', feed: feed(event('Reese dentist'), event('Flight')) },
+    ],
+  });
+  const state = async () => (await app.inject('/api/state')).json();
+  const whose = async () =>
+    Object.fromEntries((await state()).events.map((e: { title: string; people: number[] }) => [e.title, e.people]));
+  expect(new Set(Object.values(await whose()).flat())).toEqual(new Set());
+
+  store.addPerson({ name: 'Colby', color: 'green' });
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  store.addPerson({ name: 'Nathan', color: 'teal' });
+  expect((await state()).people).toEqual(store.people());
+  expect(await whose()).toEqual({
+    'Reese & Colby dentist': [1, 2],
+    'Movie night': [],
+    'Reese dentist': [2],
+    Flight: [],
+  });
+  // On two calendars, and only the second is linked.
+  store.linkCalendar('Travel', 3);
+  expect(await whose()).toMatchObject({ 'Reese dentist': [3], Flight: [3] });
+  store.removePerson(3);
+  expect(await whose()).toMatchObject({ 'Reese dentist': [2], Flight: [] });
 });

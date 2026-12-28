@@ -83,11 +83,11 @@ The Our Week screen SHALL show seven days on one screen without scrolling, start
 
 #### Scenario: Usual week
 - **WHEN** there is room for every event's details
-- **THEN** each event shows its end time and place as well as its start time, title and people, or its calendar when it has no people
+- **THEN** each event shows its end time and place as well as its start time, title and the colors of its people, or its calendar when it has no people
 
 #### Scenario: Busy week
 - **WHEN** the details do not all fit
-- **THEN** the busiest days change to one line for each event, with its start time, title and people, or its calendar when it has no people
+- **THEN** the busiest days change to one line for each event, with its start time, title and the colors of its people, or its calendar when it has no people
 - **AND** no more days change than necessary
 
 #### Scenario: More events than fit
@@ -100,19 +100,21 @@ The Our Week screen SHALL show seven days on one screen without scrolling, start
 - **THEN** the week moves on to start with the new day, without waiting for new calendar data
 
 ### Requirement: Event presentation
-Each listed event SHALL show its title, its time or "All day", and its people as both colors and names. An event with no people SHALL show its calendar's name and a neutral color instead. It SHALL show its place, when it has one, wherever its details are shown. Where an event has a single line, a long title MAY take the place of these names.
+Each listed event SHALL show its title, its time or "All day", and its people as colors. The home screen and a day in full SHALL name its people beside it, and Our Week SHALL name them in its legend. An event with no people SHALL show its calendar's name and a neutral color instead. It SHALL show its place, when it has one, wherever its details are shown. Where an event has a single line, a long title MAY take the place of the calendar's name or the word "Everyone".
 
 #### Scenario: One person
 - **WHEN** an event is Reese's
-- **THEN** its bar has Reese's color, and Reese's name takes the place of the calendar's
+- **THEN** its bar has Reese's color
+- **AND** on the home screen, Reese's name takes the place of the calendar's
 
 #### Scenario: Several people
 - **WHEN** an event is Reese's and Colby's and others are in the family
-- **THEN** its bar is split evenly between their colors, and both names are shown, in the order of the list of people
+- **THEN** its bar is split evenly between their colors, in the order of the list of people
+- **AND** on the home screen and on a day in full, both names are shown in that order
 
 #### Scenario: Everyone
 - **WHEN** an event belongs to every person in the list, and the list has at least three people
-- **THEN** it has one neutral bar and the word "Everyone" in place of the names
+- **THEN** it has one neutral bar and the word "Everyone", on Our Week as well
 
 #### Scenario: Nobody
 - **WHEN** an event belongs to nobody
@@ -135,6 +137,68 @@ Each listed event SHALL show its title, its time or "All day", and its people as
 - **THEN** it is cut off with an ellipsis and does not push other content off the screen
 
 #### Scenario: Long title on a single line
-- **WHEN** an event on one line has no room for both its title and the names of its people or calendar
+- **WHEN** an event on one line has no room for both its title and its calendar's name
 - **THEN** the title gets the whole line and the colors of its bar stay
-- **AND** the day in full shows the names
+- **AND** the day in full shows the name
+
+## ADDED Requirements
+
+### Requirement: Legend of people
+Our Week SHALL show every person's name beside their color, in the order of the list of people, whenever there are people. The legend SHALL NOT need scrolling.
+
+#### Scenario: Usual family
+- **WHEN** someone opens Our Week and five people are listed
+- **THEN** all five names are shown with their colors, each large enough to touch
+
+#### Scenario: More than fits
+- **WHEN** six people are listed, or names are too long to fit side by side
+- **THEN** every person is still in the legend, and the longest names are cut off with an ellipsis
+
+#### Scenario: No people
+- **WHEN** no people have been added
+- **THEN** there is no legend
+
+#### Scenario: Notice
+- **WHEN** Our Week shows a notice, such as that the hub cannot be reached
+- **THEN** both the notice and the legend are shown in full, and all seven days still fit
+
+### Requirement: One person's events
+Touching a person in the legend SHALL show only the events that belong to them, on Our Week and on a day opened from it. The person SHALL be marked by more than color, and dinners SHALL stay.
+
+#### Scenario: Show one person
+- **WHEN** someone touches Reese in the legend
+- **THEN** Our Week shows Reese's events, including those shared with others and those for everyone
+- **AND** no other events, including those that belong to nobody
+
+#### Scenario: Room for details
+- **WHEN** one person's events leave more room than the whole family's
+- **THEN** days are fitted anew, so that events regain their end times and places, and counts of hidden events include only that person's
+
+#### Scenario: Day without that person's events
+- **WHEN** Reese's events are shown and Reese has none on Tuesday
+- **THEN** Tuesday says that there is nothing for Reese, and still shows its dinner
+
+#### Scenario: Calendar unavailable
+- **WHEN** Reese's events are shown, Reese has none on Tuesday, and events could be missing because a calendar is unavailable
+- **THEN** Tuesday says that there are no events to show, and not that there is nothing for Reese
+
+#### Scenario: Open a day
+- **WHEN** someone opens Saturday while Reese's events are shown
+- **THEN** Saturday lists only Reese's events, with Reese still marked in the legend
+- **AND** going back to the week keeps showing Reese's events
+
+#### Scenario: Someone else
+- **WHEN** someone touches Colby while Reese's events are shown
+- **THEN** Colby's events are shown instead
+
+### Requirement: Return to everyone's events
+The display SHALL show everyone's events again when the marked person is touched, when Our Week is left for another screen, and when that person is removed from the list.
+
+#### Scenario: Touch again
+- **WHEN** someone touches Reese while Reese's events are shown
+- **THEN** all events are shown
+
+#### Scenario: Left alone
+- **WHEN** nobody touches the display for 2 minutes while one person's events are shown
+- **THEN** the home screen is shown with everyone's events
+- **AND** Our Week shows all events when it is next opened

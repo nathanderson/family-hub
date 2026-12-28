@@ -8,7 +8,6 @@ import Fastify, {
 } from 'fastify';
 import {
   CALENDAR_DAYS,
-  type CalendarColor,
   type Health,
   type HubState,
   type ManageState,
@@ -18,6 +17,8 @@ import {
 } from '../shared/api.ts';
 import { addDays, daysFrom } from '../shared/days.ts';
 import { checkMealName } from '../shared/meals.ts';
+import { checkPerson } from '../shared/people.ts';
+import { eventPeople } from './event-people.ts';
 import { combineEvents, type Occurrence } from './occurrences.ts';
 import { isFromOwnPage } from './own-pages.ts';
 import type { Store } from './store.ts';
@@ -26,7 +27,6 @@ import { wallTime } from './zoned-time.ts';
 
 export interface CalendarSource {
   readonly name: string;
-  readonly color: CalendarColor;
   readonly feed: { readonly latest: Occurrence[] | null; readonly lastSuccess: Date | null };
 }
 
@@ -45,6 +45,7 @@ export interface AppOptions {
 }
 
 const NOT_LISTED = 'That meal is no longer in the list.';
+const NO_SUCH_PERSON = 'That person is no longer in the list.';
 
 /** A field of a request's body, which can be anything at all. */
 const entry = (body: unknown, name: string): unknown =>
@@ -64,6 +65,8 @@ export function buildApp({
   const app = Fastify({
     logger,
     logController: new LogController({ disableRequestLogging: true }),
+    // Addresses contain the names of calendars, which can be long once they are encoded.
+    routerOptions: { maxParamLength: 2_000 },
   });
   const version = web?.version ?? 'development';
   // Copied field by field so that nothing else in the configuration, such as the home's
@@ -84,16 +87,25 @@ export function buildApp({
 
   const state = (): HubState => {
     const date = today();
+    const people = store.people();
+    const personOf = store.calendarLinks();
+    const linkedTo = calendars.map(({ name }) => personOf(name));
     return {
       version,
       settings: { locationName, timeZone, temperatureUnit, clockFormat },
       weather: weather.latest,
-      calendars: calendars.map(({ name, color, feed }) => ({
+      calendars: calendars.map(({ name, feed }) => ({
         name,
-        color,
         lastUpdated: feed.lastSuccess?.toISOString() ?? null,
       })),
-      events: combineEvents(calendars.map(({ feed }) => feed.latest ?? [])),
+      // Worked out for each answer, so that a new person or link does not wait for the calendars.
+      events: combineEvents(calendars.map(({ feed }) => feed.latest ?? [])).map(
+        ({ event, calendars }) => ({
+          ...event,
+          people: eventPeople(event.title, calendars.map((calendar) => linkedTo[calendar]), people),
+        }),
+      ),
+      people,
       meals: store.meals(),
       dinners: store.dinners(date, addDays(date, CALENDAR_DAYS - 1)),
       manageUrl,
@@ -121,7 +133,14 @@ export function buildApp({
     return state();
   });
 
-  const manage = (): ManageState => ({ meals: store.meals() });
+  const manage = (): ManageState => {
+    const personOf = store.calendarLinks();
+    return {
+      meals: store.meals(),
+      people: store.people(),
+      calendars: calendars.map(({ name }) => ({ name, personId: personOf(name) ?? null })),
+    };
+  };
   app.get('/api/manage', manage);
 
   type OfMeal = { Params: { id: string } };
@@ -144,6 +163,46 @@ export function buildApp({
   // Can be repeated: a meal that is already gone is what was asked for.
   app.delete<OfMeal>('/api/meals/:id', (request) => {
     store.removeMeal(Number(request.params.id));
+    return manage();
+  });
+
+  type OfPerson = { Params: { id: string } };
+  const personIn = (body: unknown) => ({ name: entry(body, 'name'), color: entry(body, 'color') });
+  app.post('/api/people', (request, reply) => {
+    const checked = checkPerson(personIn(request.body), store.people());
+    if ('refusal' in checked) return refuse(reply, 400, checked.refusal);
+    store.addPerson(checked);
+    return manage();
+  });
+  app.put<OfPerson>('/api/people/:id', (request, reply) => {
+    const id = Number(request.params.id);
+    const people = store.people();
+    if (!people.some((person) => person.id === id)) {
+      return refuse(reply, 404, { message: NO_SUCH_PERSON });
+    }
+    const others = people.filter((person) => person.id !== id);
+    const checked = checkPerson(personIn(request.body), others);
+    if ('refusal' in checked) return refuse(reply, 400, checked.refusal);
+    store.changePerson(id, checked);
+    return manage();
+  });
+  app.delete<OfPerson>('/api/people/:id', (request) => {
+    store.removePerson(Number(request.params.id));
+    return manage();
+  });
+
+  type OfCalendar = { Params: { name: string } };
+  app.put<OfCalendar>('/api/calendar-links/:name', (request, reply) => {
+    const calendar = calendars.find(({ name }) => name === request.params.name);
+    if (!calendar) return refuse(reply, 404, { message: 'That calendar is no longer set up.' });
+    const personId = entry(request.body, 'personId');
+    const person = store.people().find(({ id }) => id === personId);
+    if (!person) return refuse(reply, 409, { message: NO_SUCH_PERSON });
+    store.linkCalendar(calendar.name, person.id);
+    return manage();
+  });
+  app.delete<OfCalendar>('/api/calendar-links/:name', (request) => {
+    store.unlinkCalendar(request.params.name);
     return manage();
   });
 

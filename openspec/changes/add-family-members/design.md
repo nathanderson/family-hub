@@ -79,16 +79,34 @@ events:    [{ ..., calendar: index, people: [person id] }]
 
 ### Event rows
 
-| Event belongs to | Bar | Label |
-|---|---|---|
-| One person | Their color | Their name |
-| Several | Equal parts, top to bottom, in list order | Names, each in its color |
-| Everyone, of three or more | `ink` | Everyone |
-| Nobody | `ink-muted` | The calendar's name |
+| Event belongs to | Bar | On Home and a day in full | On Our Week |
+|---|---|---|---|
+| One person | Their color | Their name | Only the bar |
+| Several | Equal parts, top to bottom, in list order | Names, each in its color | Only the bar |
+| Everyone, of three or more | `ink` | Everyone | Everyone |
+| Nobody | Hollow, with an `ink-muted` edge | The calendar's name | The calendar's name |
+
+The bars for everyone and nobody differ in shape, so telling them apart does not depend on two similar neutrals.
 
 The display decides on "Everyone", since it is only a way of showing the people. With two people, both names are as short and say more.
 
-A row keeps its height, so `fitWeek` does not change. On one line the names give way to a long title, as the calendar's name does now, and the bar stays. A day in full adds the calendar's name, so that where an event comes from can always be found.
+A row keeps its height, so `fitWeek` does not change. On one line "Everyone" and the calendar's name give way to a long title, as the calendar's name does now, and the bar stays. A day in full adds the calendar's name, so that where an event comes from can always be found.
+
+### Our Week has a legend that filters
+
+The legend stands in the strip above the navigation bar, beside the (i) button. That strip is `touch-min` tall and empty on most days, so the week gives up no height. When the strip has a notice, that the hub cannot be reached or that a choice was not saved, it gets a line of its own above the legend, and the week is fitted to what is left. Calendars that are out of date are already named within the week itself.
+
+Each person is a toggle button with `aria-pressed`. The marked one has an `ink` edge and a cross. With six people the buttons have less padding, so that six ordinary names fit in full. If names are still too wide together, the longest are cut first, and short names never are. Nothing wraps or scrolls.
+
+Rows on Our Week leave out names, because the legend gives them. This is weaker for someone who cannot tell the colors apart, so the filter, Home and the day in full all answer the question without relying on color.
+
+The chosen person's id is kept in memory, beside which day is open, and is dropped when Home or About opens. Opening a day or choosing its dinner keeps it. The existing return to Home after 2 minutes therefore clears it, and nobody finds a half-empty week without knowing why. An id that is no longer in the list counts as no choice.
+
+Filtering happens on the display, before `fitWeek` and before counting what is hidden. The hub already says whose each event is, so the filter works at once and while the hub is unreachable.
+
+*Alternative:* names on every event, as first designed. They were often missing on one-line rows, which are the busy days when they matter most, and gave no way to see one person's week. The owner chose the legend.
+
+*Alternative:* dimming other events instead of hiding them. The week would stay as crowded as before, with no room for details.
 
 ### Sections of the phone page
 
@@ -100,6 +118,8 @@ Meals, People and Calendars are sections with a row of links between them. The o
 - [On a linked calendar, an event that is really for someone else shows as the calendar's person] → This is the rule the owner chose. The phone page says to leave shared calendars linked to nobody.
 - [Until people are added, every event is neutral, which is plainer than today] → The setup guide has adding people follow directly after the update.
 - [Events from different calendars without a person look alike] → The calendar's name is beside them wherever there is room.
+- [Someone overlooks that a filter is on and thinks the week is quiet] → The person stays marked, days say "Nothing for Reese" and not "Nothing planned", and the filter clears itself.
+- [Events for nobody, such as a school holiday, are hidden by a filter] → One touch brings them back.
 - [Five or six colors in a one-line bar are thin] → It happens only when most but not all of a large family is named. The names are in the day in full.
 
 ## Migration Plan

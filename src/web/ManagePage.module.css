@@ -26,8 +26,33 @@
   outline: none;
 }
 
+.sections {
+  margin: 0 -8px 20px;
+  display: flex;
+  gap: 4px;
+}
+
+.sections a {
+  flex: 1;
+  min-height: 52px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sections a[aria-current] {
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: underline 3px;
+  text-underline-offset: 7px;
+}
+
 .explanation,
-.page label {
+.page label,
+.page legend {
   font: var(--text-phone-label);
   color: var(--ink-muted);
 }
@@ -44,7 +69,8 @@
   gap: var(--space-1);
 }
 
-.page input {
+.page input[type='text'],
+.page select {
   box-sizing: border-box;
   flex: 1;
   min-width: 0;
@@ -57,7 +83,7 @@
   font: var(--text-phone-body);
 }
 
-.page input:focus {
+.page input[type='text']:focus {
   border-color: var(--ink);
 }
 
@@ -65,13 +91,17 @@
   border-color: var(--coral);
 }
 
-.page input:focus,
-.page button:focus-visible {
+.page input[type='text']:focus,
+.page select:focus-visible,
+.page a:focus-visible,
+.page button:focus-visible,
+.colors label:has(:focus-visible) {
   outline: 3px solid var(--rain);
   outline-offset: 1px;
 }
 
-.page button {
+.page button,
+.page a.button {
   min-height: 52px;
   padding: 0 20px;
   border: 2px solid var(--ink-muted);
@@ -79,6 +109,14 @@
   background: none;
   color: var(--ink);
   font: var(--text-phone-body);
+}
+
+.page a.button {
+  box-sizing: border-box;
+  align-self: flex-start;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
 }
 
 .page button.primary {
@@ -124,18 +162,23 @@
   color: var(--coral);
 }
 
-.meals {
+.list {
   margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line);
 }
 
-.meals li {
+.explanation + .list,
+.empty + .list {
+  margin-top: var(--space-2);
+}
+
+.list li {
   border-bottom: 1px solid var(--line);
 }
 
-.page button.meal {
+.page button.row {
   width: 100%;
   min-height: 56px;
   padding: 12px var(--space-1);
@@ -147,12 +190,13 @@
   gap: var(--space-2);
 }
 
-.meal > span {
+.row > span,
+.person > :last-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.meal .icon {
+.row .icon {
   stroke-width: 3;
   color: var(--ink-muted);
 }
@@ -177,4 +221,117 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+.dot {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+}
+
+.dot.nobody {
+  border: 3px solid var(--ink-muted);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.colors {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.colors legend {
+  padding: 0 0 var(--space-1);
+}
+
+.page .colors label {
+  position: relative;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--ink-muted);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.page .colors label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.page .edit .colors label:has(:checked) {
+  background: var(--ground);
+}
+
+/* Out of sight, over the whole label, so that touching any of it chooses the color. */
+.colors input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  font: inherit;
+}
+
+.colors .icon {
+  margin-left: auto;
+  stroke-width: 5;
+}
+
+.calendar {
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.page .calendar label {
+  font: var(--text-phone-body);
+  color: var(--ink);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+}
+
+.page .choice select {
+  appearance: none;
+  padding: 0 44px 0 46px;
+  text-overflow: ellipsis;
+}
+
+.choice .dot,
+.choice .icon {
+  position: absolute;
+  top: 16px;
+  pointer-events: none;
+}
+
+.choice .dot {
+  left: 16px;
+}
+
+.choice .icon {
+  right: 14px;
+  top: 15px;
+  stroke-width: 4;
+  color: var(--ink-muted);
 }

@@ -206,14 +206,15 @@ test('keeps only the title, time and place', () => {
   });
 });
 
-test('keeps an invitation once, on the first calendar', () => {
+test('keeps an invitation once, on the first calendar, and remembers the others', () => {
   const shared = read('2026-10-28', event(...practice)).occurrences;
   const own = read(
     '2026-10-28',
     event('DTSTART:20261028T160000').replace('UID:1', 'UID:other'),
   ).occurrences;
   const combined = combineEvents([own, shared, shared]);
-  expect(combined.map((one) => one.calendar)).toEqual([0, 1, 1, 1]);
+  expect(combined.map(({ event }) => event.calendar)).toEqual([0, 1, 1, 1]);
+  expect(combined.map(({ calendars }) => calendars)).toEqual([[0], [1, 2], [1, 2], [1, 2]]);
 });
 
 const answer = (response: Response) => (async () => response) as typeof fetch;

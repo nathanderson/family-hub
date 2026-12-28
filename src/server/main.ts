@@ -42,7 +42,7 @@ const weather = new RefreshingCache(
   () => fetchWeather(config),
   (error) => app.log.warn(`Weather could not be retrieved: ${error}`),
 );
-const calendars = config.calendars.map(({ name, color, url }) => {
+const calendars = config.calendars.map(({ name, url }) => {
   let reported = 0;
   const feed = new RefreshingCache(
     async () => {
@@ -56,7 +56,7 @@ const calendars = config.calendars.map(({ name, color, url }) => {
     (error) =>
       app.log.warn(`Calendar "${name}" could not be retrieved: ${(error as Error).message}`),
   );
-  return { name, color, feed };
+  return { name, feed };
 });
 const caches = [weather, ...calendars.map(({ feed }) => feed)];
 const app = buildApp({

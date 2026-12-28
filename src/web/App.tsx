@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { Person } from '../shared/api.ts';
 import { daysFrom } from '../shared/days.ts';
 import { AboutScreen } from './AboutScreen.tsx';
 import { DayScreen } from './DayScreen.tsx';
@@ -20,7 +21,14 @@ interface Props {
 
 function Display({ page, reload }: Props) {
   const [view, setView] = useState<View>({ name: 'home' });
-  const isIdle = useIdle(useCallback(() => setView({ name: 'home' }), []));
+  /** Whose events Our Week shows, or null for everyone's. */
+  const [chosen, setChosen] = useState<Person['id'] | null>(null);
+  const open = useCallback((view: View) => {
+    setView(view);
+    // Whoever opens Our Week next expects to see everything.
+    if (view.name === 'home' || view.name === 'about') setChosen(null);
+  }, []);
+  const isIdle = useIdle(useCallback(() => open({ name: 'home' }), [open]));
   const { hub, change, notSaved } = useHub(page, reload, isIdle);
   const now = useNow();
   // Without the hub's settings the time zone is unknown, so no time is better than a wrong one.
@@ -30,22 +38,26 @@ function Display({ page, reload }: Props) {
       <FullScreenMessage title="Can’t reach the hub">Trying again in a few seconds.</FullScreenMessage>
     );
   }
-  const props = { state: hub.state, lastUpdate: hub.lastUpdate, now, onOpen: setView };
+  const person = hub.state.people.find(({ id }) => id === chosen) ?? null;
+  // Forgotten once removed, because the hub may give the same number to someone new.
+  if (chosen !== null && !person) setChosen(null);
+  const props = { state: hub.state, lastUpdate: hub.lastUpdate, now, onOpen: open };
+  const weekProps = { ...props, person, onPerson: setChosen };
   const screen = () => {
     if (view.name === 'home') return <Home {...props} />;
     if (view.name === 'about') return <AboutScreen {...props} />;
     // A day left open at midnight may no longer be one of the week's.
     const days = daysFrom(localDate(now, hub.state.settings.timeZone));
-    if (view.name === 'week' || !days.includes(view.date)) return <WeekScreen {...props} />;
+    if (view.name === 'week' || !days.includes(view.date)) return <WeekScreen {...weekProps} />;
     const { date } = view;
-    if (view.name === 'day') return <DayScreen {...props} date={date} />;
+    if (view.name === 'day') return <DayScreen {...weekProps} date={date} />;
     return (
       <DinnerScreen
         {...props}
         date={date}
         onChoose={(meal) => {
           change(chooseDinner(date, meal));
-          setView({ name: 'day', date });
+          open({ name: 'day', date });
         }}
       />
     );

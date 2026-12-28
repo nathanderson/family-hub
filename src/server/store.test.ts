@@ -97,6 +97,66 @@ test('upgrades older data and keeps it, once', () => {
   }
 });
 
+test('adds people to data that has only meals and dinners', () => {
+  const path = newPath();
+  const old = new DatabaseSync(path.replace('data/hub.db', 'old.db'));
+  old.exec(`${UPGRADES[0]}; PRAGMA user_version = 1;
+    INSERT INTO meal (id, name, key) VALUES (3, 'Tacos', 'tacos');
+    INSERT INTO dinner VALUES ('2026-12-25', 3);`);
+  old.close();
+  const store = openStore(path.replace('data/hub.db', 'old.db'));
+  expect(store.dinners('2026-12-25', '2026-12-25')).toEqual([
+    { date: '2026-12-25', meal: { id: 3, name: 'Tacos' } },
+  ]);
+  expect(names(store)).toEqual(['Tacos']);
+  expect(store.people()).toEqual([]);
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  expect(store.people()).toEqual([{ id: 1, name: 'Reese', color: 'lime' }]);
+  store.close();
+});
+
+test('keeps people in the order they were added, and their links, when opened again', () => {
+  const path = newPath();
+  const store = openStore(path);
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  store.addPerson({ name: 'Colby', color: 'green' });
+  store.linkCalendar('FCW Schedule', 1);
+  store.close();
+  const again = openStore(path);
+  expect(again.people().map(({ name }) => name)).toEqual(['Reese', 'Colby']);
+  expect(again.calendarLinks()('fcw schedule')).toBe(1);
+  expect(again.calendarLinks()('Work')).toBeUndefined();
+  again.close();
+});
+
+test('never gives two people the same name or color', () => {
+  const store = openStore(':memory:');
+  store.addPerson({ name: 'Zoë', color: 'lime' });
+  store.addPerson({ name: 'Colby', color: 'green' });
+  expect(() => store.addPerson({ name: 'ZOË'.normalize('NFD'), color: 'teal' })).toThrow();
+  expect(() => store.addPerson({ name: 'Noa', color: 'lime' })).toThrow();
+  expect(() => store.changePerson(2, { name: 'Colby', color: 'lime' })).toThrow();
+  expect(store.changePerson(2, { name: 'COLBY', color: 'green' })).toBe(true);
+  expect(store.changePerson(9, { name: 'Noa', color: 'teal' })).toBe(false);
+});
+
+test('unlinks the calendars of a person who is removed, and no others', () => {
+  const store = openStore(':memory:');
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  store.addPerson({ name: 'Colby', color: 'green' });
+  store.linkCalendar('Soccer', 1);
+  store.linkCalendar('School', 1);
+  store.linkCalendar('School', 2);
+  store.removePerson(1);
+  store.removePerson(1);
+  const personOf = store.calendarLinks();
+  expect([personOf('Soccer'), personOf('School')]).toEqual([undefined, 2]);
+  expect(store.people().map(({ name }) => name)).toEqual(['Colby']);
+  store.unlinkCalendar('School');
+  store.unlinkCalendar('School');
+  expect(store.calendarLinks()('School')).toBeUndefined();
+});
+
 test('changes nothing when an upgrade fails halfway', () => {
   const path = newPath();
   const store = openStore(path);

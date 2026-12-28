@@ -77,9 +77,8 @@ const weather = new RefreshingCache(async () => {
   const dateOf = (i: number) => new Date(Date.parse(date) + i * DAY).toISOString().slice(0, 10);
   return { ...latest, days: latest.days.map((day, i) => ({ ...day, date: dateOf(i) })) };
 }, problem('Weather'));
-const calendars = config.calendars.map(({ name, color, url }) => ({
+const calendars = config.calendars.map(({ name, url }) => ({
   name,
-  color,
   feed: new RefreshingCache(
     async () => (await fetchOccurrences(url, config.timeZone)).occurrences,
     problem(`Calendar "${name}"`),
