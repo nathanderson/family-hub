@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Shows the family what there is to do today, and what has no due date, lets anyone check them off on the wall display.
+Shows the family what there is to do, both what is due today and what has no due date, and lets anyone check it off on the wall display.
 
 ## ADDED Requirements
 
