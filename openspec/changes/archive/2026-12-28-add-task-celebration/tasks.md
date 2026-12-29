@@ -9,8 +9,8 @@
 ## 2. Confetti
 
 - [x] 2.1 Write how pieces start, fall, sway, flip and fade as functions of elapsed time, with the limit of 300; verify unit tests cover the limit, a long gap between frames, and that every piece is gone in time for the spec's limits
-- [ ] 2.2 Draw them on a canvas over the whole window in the colors from `tokens.css`, ending quietly on an error or without a canvas context; verify component tests cover both failures, and compare a recording with iMessage's confetti by eye
-- [ ] 2.3 Add the usual and the finale's amounts to the development page and try them on the frame together with the dog (needs the owner); verify 30 frames per second or more, and adjust the number of pieces if needed
+- [x] 2.2 Draw them on a canvas over the whole window in the colors from `tokens.css`, ending quietly on an error or without a canvas context; verify component tests cover both failures, and compare a recording with iMessage's confetti by eye
+- [x] 2.3 Add the usual and the finale's amounts to the development page and try them on the frame together with the dog (needs the owner); verify 30 frames per second or more, and adjust the number of pieces if needed
 
 ## 3. Celebrating tasks
 
@@ -27,10 +27,10 @@
 
 ## 5. Integration checks
 
-- [ ] 5.1 Describe the celebration in section 5 of `docs/setup.md`, with Android's "Remove animations" as the way to calm it; verify the setting's name against the frame
+- [x] 5.1 Describe the celebration in section 5 of `docs/setup.md`, with Android's "Remove animations" as the way to calm it; verify the setting's name against the frame
 - [x] 5.2 Add browser tests for a usual celebration, three quick tasks, the finale and reduced motion, at 1080 x 1920 and 1080 x 1800; verify the overlay is gone afterwards and the layout is as before
 - [x] 5.3 Run `npm run check`; verify everything passes
-- [ ] 5.4 Deploy it and use the frame (needs the owner); verify each performance and the finale run smoothly, quick touches all count, and the dog can be seen clearly from across the room
+- [x] 5.4 Deploy it and use the frame (needs the owner); verify each performance and the finale run smoothly, quick touches all count, and the dog can be seen clearly from across the room
 
 ## Workflow follow-up
 
