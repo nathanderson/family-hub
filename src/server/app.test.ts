@@ -22,8 +22,16 @@ const config: Config = {
 };
 const weather: Weather = {
   fetchedAt: '2026-12-25T15:00:00.000Z',
-  current: { temperature: 47.6, condition: 'partly', isDay: true },
+  current: {
+    temperature: 47.6,
+    condition: 'partly',
+    isDay: true,
+    feelsLike: 42.3,
+    humidity: 61,
+    wind: 8.7,
+  },
   days: [],
+  hours: [],
 };
 
 const manageUrl = 'http://family-hub.local:8080/manage';

@@ -4,8 +4,16 @@ import { REFRESH_MS, RETRY_MS, RefreshingCache } from './refreshing-cache.ts';
 
 const weather = (temperature: number): Weather => ({
   fetchedAt: '2026-12-25T15:00:00.000Z',
-  current: { temperature, condition: 'clear', isDay: true },
+  current: {
+    temperature,
+    condition: 'clear',
+    isDay: true,
+    feelsLike: null,
+    humidity: null,
+    wind: null,
+  },
   days: [],
+  hours: [],
 });
 
 beforeEach(() => void vi.useFakeTimers());

@@ -219,7 +219,7 @@ export function Home({ state, lastUpdate, now, onOpen, onToggle }: TasksProps) {
     <Screen name="home" onOpen={onOpen} notice={notice}>
       <div className={styles.home}>
         <Clock now={now} settings={settings} />
-        <Weather view={view} settings={settings} />
+        <Weather view={view} settings={settings} onOpen={() => onOpen({ name: 'weather' })} />
         <Today state={state} now={now} onOpen={onOpen} onToggle={onToggle} />
       </div>
     </Screen>

@@ -86,10 +86,10 @@ test('changes the minute, and the date and events at midnight', async () => {
 });
 
 test('uses a night icon after dark and a day icon by day', async () => {
-  state.weather!.current = { temperature: 41, condition: 'clear', isDay: false };
+  state.weather!.current = { ...state.weather!.current, condition: 'clear', isDay: false };
   await show();
   expect(icon()).toBe('clear-night');
-  state.weather!.current = { temperature: 41, condition: 'clear', isDay: true };
+  state.weather!.current = { ...state.weather!.current, condition: 'clear', isDay: true };
   await pass(30_000);
   expect(icon()).toBe('clear-day');
 });
@@ -411,13 +411,46 @@ test('opens About from every screen, and leaves it by the navigation bar', async
   visit('Home');
 });
 
+test('closes About to the screen it was opened from', async () => {
+  await show();
+  const closeAbout = () => {
+    open('About Family Hub');
+    open('Close');
+    expect(screen.queryByRole('heading', { name: 'About Family Hub' })).toBeNull();
+  };
+  closeAbout();
+  expect(current()).toBe('Home');
+  open('Our Week');
+  closeAbout();
+  expect(screen.getByRole('button', { name: 'Open Today, Dec 25' })).toBeTruthy();
+  open('Open Saturday, Dec 26');
+  closeAbout();
+  expect(screen.getByRole('heading', { name: 'Saturday' })).toBeTruthy();
+  open('Tasks');
+  closeAbout();
+  expect(current()).toBe('Tasks');
+  // The other screens have a way back of their own.
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+});
+
+test('closes About to Our Week when the day it was opened from is over', async () => {
+  vi.setSystemTime(Date.parse('2026-12-26T04:59:00Z'));
+  await show();
+  open('Our Week');
+  open('Open Today, Dec 25');
+  open('About Family Hub');
+  await pass(minutes(1));
+  open('Close');
+  expect(screen.getByRole('button', { name: 'Open Today, Dec 26' })).toBeTruthy();
+});
+
 test('gives credits, licenses, the developer and the code, with nothing to follow', async () => {
   await show();
   open('About Family Hub');
   for (const text of [
     'Nathan Anderson',
     'Weather data by Open-Meteo.com',
-    'Temperatures are rounded and conditions are grouped.',
+    'Numbers are rounded and conditions are grouped.',
     'Creative Commons Attribution 4.0 license',
     'React',
     /MIT license/,

@@ -1,4 +1,4 @@
-import type { DayForecast, Weather } from '../shared/api.ts';
+import type { DayForecast, HourForecast, Weather } from '../shared/api.ts';
 import { localDate } from './local-time.ts';
 
 const MINUTE = 60_000;
@@ -11,6 +11,8 @@ export interface WeatherView {
   today: DayForecast;
   /** The forecast by date, which can include days that have passed. */
   days: DayForecast[];
+  /** The forecast by hour, which can include hours that have passed. */
+  hours: HourForecast[];
   /** When the weather was retrieved, given only once it is old enough to mention. */
   oldSince: number | null;
 }
@@ -34,8 +36,22 @@ export function viewWeather(
     current: weather.current,
     today,
     days: weather.days,
+    hours: weather.hours,
     oldSince: age > OLD_AFTER ? fetchedAt : null,
   };
+}
+
+const HOUR = 60 * MINUTE;
+
+/** Every other hour of the next 12, starting with the first full one. */
+export function comingHours(hours: HourForecast[], now: number): HourForecast[] {
+  const first = hours.find(({ time }) => Date.parse(time) > now);
+  if (!first) return [];
+  const last = Date.parse(first.time) + 10 * HOUR;
+  return hours.filter(({ time }) => {
+    const since = Date.parse(time) - Date.parse(first.time);
+    return since >= 0 && Date.parse(time) <= last && since % (2 * HOUR) === 0;
+  });
 }
 
 export function isNotUpdating(lastUpdate: number, now: number): boolean {

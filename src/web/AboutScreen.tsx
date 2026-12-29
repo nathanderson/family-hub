@@ -25,11 +25,15 @@ function Character({ large = false }: { large?: boolean }) {
   );
 }
 
+interface Props extends ScreenProps {
+  onClose: () => void;
+}
+
 /**
  * Credits, and who made this. Addresses are plain text: the kiosk has no way back from another
  * website.
  */
-export function AboutScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
+export function AboutScreen({ state, lastUpdate, now, onOpen, onClose }: Props) {
   const [isPictureOpen, setPictureOpen] = useState(false);
   const openPicture = () => {
     setPictureOpen(true);
@@ -37,7 +41,12 @@ export function AboutScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
     new Audio(greeting).play().catch(() => {});
   };
   return (
-    <Screen name="about" onOpen={onOpen} notice={connectionNotice(lastUpdate, now, state.settings)}>
+    <Screen
+      name="about"
+      onOpen={onOpen}
+      onClose={onClose}
+      notice={connectionNotice(lastUpdate, now, state.settings)}
+    >
       <div className={styles.about}>
         <h1>About Family Hub</h1>
         <section>
@@ -47,7 +56,7 @@ export function AboutScreen({ state, lastUpdate, now, onOpen }: ScreenProps) {
         <section>
           <h2>Weather</h2>
           <p className={styles.main}>Weather data by Open-Meteo.com</p>
-          <p>Temperatures are rounded and conditions are grouped.</p>
+          <p>Numbers are rounded and conditions are grouped.</p>
           <p>Creative Commons Attribution 4.0 license</p>
           <p>creativecommons.org/licenses/by/4.0</p>
         </section>

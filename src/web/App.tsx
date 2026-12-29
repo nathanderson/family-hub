@@ -14,6 +14,7 @@ import { localDate } from './local-time.ts';
 import { FullScreenMessage } from './Message.tsx';
 import type { PageInfo } from './reload.ts';
 import { NotSaved, type View } from './Screen.tsx';
+import { WeatherScreen } from './WeatherScreen.tsx';
 import { WeekScreen } from './WeekScreen.tsx';
 
 interface Props {
@@ -22,11 +23,15 @@ interface Props {
 }
 
 function Display({ page, reload }: Props) {
-  const [view, setView] = useState<View>({ name: 'home' });
+  /** The screen that is open, and the one before it, which About returns to. */
+  const [{ view, before }, setViews] = useState<Record<'view' | 'before', View>>({
+    view: { name: 'home' },
+    before: { name: 'home' },
+  });
   /** Whose events Our Week shows, or null for everyone's. */
   const [chosen, setChosen] = useState<Person['id'] | null>(null);
   const open = useCallback((view: View) => {
-    setView(view);
+    setViews((views) => ({ view, before: views.view }));
     // Whoever opens Our Week next expects to see everything.
     if (['home', 'about', 'tasks'].includes(view.name)) setChosen(null);
   }, []);
@@ -57,7 +62,8 @@ function Display({ page, reload }: Props) {
   const screen = () => {
     if (view.name === 'home') return <Home {...tasksProps} />;
     if (view.name === 'tasks') return <TasksScreen {...tasksProps} />;
-    if (view.name === 'about') return <AboutScreen {...props} />;
+    if (view.name === 'about') return <AboutScreen {...props} onClose={() => open(before)} />;
+    if (view.name === 'weather') return <WeatherScreen {...props} />;
     // A day left open at midnight may no longer be one of the week's.
     const days = daysFrom(localDate(now, hub.state.settings.timeZone));
     if (view.name === 'week' || !days.includes(view.date)) return <WeekScreen {...weekProps} />;

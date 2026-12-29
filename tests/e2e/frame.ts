@@ -145,12 +145,29 @@ export const widest = {
   },
   weather: sampleWeather({
     fetchedAt: '2026-09-30T15:10:00Z',
-    current: { temperature: -100, condition: 'storm', isDay: true },
+    current: {
+      temperature: -100,
+      condition: 'storm',
+      isDay: true,
+      feelsLike: -100,
+      humidity: 100,
+      wind: 188,
+    },
     days: [30, 1, 2, 3, 4, 5, 6].map((day) => ({
       date: `2026-${day === 30 ? '09' : '10'}-${String(day).padStart(2, '0')}`,
       condition: 'storm' as const,
       high: -100,
       low: -100,
+      precipitationChance: 100,
+      sunrise: '2026-09-30T14:48:00Z',
+      sunset: '2026-10-01T02:48:00Z',
+      uvIndex: 11,
+    })),
+    hours: Array.from({ length: 24 }, (_, i) => ({
+      time: new Date(Date.parse('2026-09-30T15:00:00Z') + i * 3_600_000).toISOString(),
+      condition: 'storm' as const,
+      isDay: true,
+      temperature: -100,
       precipitationChance: 100,
     })),
   }),
@@ -178,6 +195,8 @@ export const WIDEST_NOW = Date.parse('2026-09-30T16:48:00Z');
 
 export const openWeek = (page: Page) => page.getByRole('button', { name: 'Our Week', exact: true }).tap();
 export const openAbout = (page: Page) => page.getByRole('button', { name: 'About Family Hub' }).tap();
+export const openWeather = (page: Page) =>
+  page.getByRole('button', { name: 'More about the weather' }).tap();
 export const rowsIn = (page: Page, day: RegExp) => page.getByRole('region', { name: day }).getByRole('listitem');
 
 /** Every day whole, none over another, and all of them above the footer. */
