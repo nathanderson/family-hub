@@ -4,13 +4,14 @@ import { isNotUpdating } from './freshness.ts';
 import { timeText } from './local-time.ts';
 import styles from './Screen.module.css';
 
-/** `day` and `dinner` belong to the week, and `about` to nothing, so neither has a destination of its own. */
+/** `day` and `dinner` belong to the week, and `weather` and `about` lie over other screens, so none has a destination of its own. */
 export type View =
   | { name: 'home' }
   | { name: 'week' }
   | { name: 'day'; date: string }
   | { name: 'dinner'; date: string }
   | { name: 'tasks' }
+  | { name: 'weather' }
   | { name: 'about' };
 type Destination = 'home' | 'week' | 'tasks';
 
@@ -46,6 +47,7 @@ const icons = {
       <path d="M20 19V27M20 13V13.01" />
     </>
   ),
+  close: <path d="M9 9L31 31M31 9L9 31" />,
   disconnected: (
     <>
       <path d="M5 16A22 22 0 0 1 35 16M11 23A13 13 0 0 1 29 23M7 35L33 7" />
@@ -88,8 +90,10 @@ const DESTINATIONS: { name: Destination; icon: 'home' | 'calendar' | 'tasks'; la
 ];
 
 interface Props {
-  name: Destination | 'about';
+  name: Destination | 'weather' | 'about';
   onOpen: (view: View) => void;
+  /** Gives the screen an X in the corner, which does this. */
+  onClose?: () => void;
   notice?: NoticeText | null | undefined;
   /** Takes the place of a notice, which then goes on a line of its own. */
   legend?: ReactNode;
@@ -100,7 +104,7 @@ interface Props {
  * The frame around every screen: its content, then a notice or a legend and the way to About, then
  * navigation.
  */
-export function Screen({ name, onOpen, notice: usual, legend, children }: Props) {
+export function Screen({ name, onOpen, onClose, notice: usual, legend, children }: Props) {
   const notSaved = useContext(NotSaved);
   const notice: typeof usual = notSaved ? { icon: 'disconnected', text: notSaved } : usual;
   const noticeText = notice && (
@@ -111,7 +115,14 @@ export function Screen({ name, onOpen, notice: usual, legend, children }: Props)
   );
   return (
     <div className={styles.screen}>
-      <main className={styles.content}>{children}</main>
+      <main className={styles.content}>
+        {onClose && (
+          <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
+            <Icon name="close" className={styles.closeIcon} />
+          </button>
+        )}
+        {children}
+      </main>
       {legend && noticeText && <div className={styles.above}>{noticeText}</div>}
       <footer className={styles.footer}>
         {legend || noticeText}

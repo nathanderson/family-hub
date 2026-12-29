@@ -6,10 +6,40 @@
 }
 
 .content {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* Beside the title. The icon lines up with the edge of the content, not the space around it. */
+.close {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-5);
+  right: calc(var(--space-5) - 16px);
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.close:active {
+  background: var(--surface);
+}
+
+.closeIcon {
+  width: 48px;
+  height: 48px;
+  stroke: currentColor;
+  stroke-width: 4;
 }
 
 /* Only where a legend takes up the footer. */
@@ -42,6 +72,7 @@
 
 .noticeIcon,
 .infoIcon,
+.closeIcon,
 .navigationIcon {
   flex-shrink: 0;
   fill: none;

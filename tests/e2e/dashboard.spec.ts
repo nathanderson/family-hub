@@ -8,6 +8,7 @@ import {
   measure,
   open,
   openAbout,
+  openWeather,
   openWeek,
   pass,
   rowsIn,
@@ -175,13 +176,47 @@ for (const height of [1920, 1800]) {
             expect(box.y + box.height).toBeLessThanOrEqual(height);
           }
         };
+        await check(6);
+        await openWeather(page);
         await check(5);
         await openWeek(page);
         await check(11);
         await page.getByRole('button', { name: 'Open Today' }).tap();
         await check(6);
         await openAbout(page);
-        await check(4);
+        await check(5);
+      });
+
+      test('fits the Weather screen, with the widest text and a notice', async ({ page }) => {
+        await open(page, widest, WIDEST_NOW);
+        await openWeather(page);
+        await enlargeText(page, scale);
+        await expect(page.getByRole('listitem')).toHaveCount(9);
+        await expect(page.getByText('Updated 11:10 AM')).toBeVisible();
+        await expectToFit(page);
+        const footer = (await page.getByRole('contentinfo').boundingBox())!;
+        const last = (await page.getByRole('listitem').last().boundingBox())!;
+        expect(last.y + last.height).toBeLessThanOrEqual(footer.y);
+        await page.getByRole('button', { name: 'Close' }).tap();
+        await expect(page.getByRole('button', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+        await page.route('/api/state', (route) => route.abort());
+        await pass(page, minutes(6));
+        await openWeather(page);
+        await expect(page.getByText('Not updating since')).toBeVisible();
+        await expectToFit(page);
+      });
+
+      test('has the X in one place on the Weather and About screens', async ({ page }) => {
+        await open(page);
+        await enlargeText(page, scale);
+        const close = page.getByRole('button', { name: 'Close' });
+        await openWeather(page);
+        const place = await close.boundingBox();
+        await openAbout(page);
+        await expect(page.getByRole('heading', { name: 'About Family Hub' })).toBeVisible();
+        expect(await close.boundingBox()).toEqual(place);
+        await close.tap();
+        await expect(page.getByRole('heading', { name: 'Weather', level: 1 })).toBeVisible();
       });
 
       test('fits the About screen, with and without a notice', async ({ page }) => {
@@ -243,6 +278,9 @@ test('is legible from a distance, and up close on Our Week', async ({ page }) =>
     }
   };
   await check(32);
+  await openWeather(page);
+  await check(32);
+  await page.getByRole('button', { name: 'Close' }).tap();
   const temperature = page.getByTestId('temperature');
   expect(
     await temperature.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),

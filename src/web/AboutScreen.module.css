@@ -84,6 +84,7 @@
 /* Over everything, so that a touch anywhere closes it. */
 .picture {
   position: fixed;
+  z-index: 2;
   inset: 0;
   background: #fff;
   color: #000;

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
-import type { Meal } from '../../src/shared/api.ts';
+import type { HubState, Meal } from '../../src/shared/api.ts';
 import { daysFrom } from '../../src/shared/days.ts';
+import { busyEvents, sampleState } from '../../src/web/test-data.ts';
 import {
   enlargeText,
   expectToFit,
@@ -8,6 +9,7 @@ import {
   measure,
   open,
   openWeek,
+  pass,
   widest,
   WIDEST_NOW,
 } from './frame.ts';
@@ -45,6 +47,69 @@ for (const height of [1920, 1800]) {
           const rows = await day.getByRole('listitem').count();
           await expect(day.getByText(`${10 - rows + 1} more`)).toBeVisible();
         }
+      });
+
+      test('shows today’s dinner on the busiest Home, whole, and counts the rest', async ({ page }) => {
+        const listed = Array.from({ length: 24 }, (_, i) => ({
+          id: i + 1,
+          name: `${longest} ${i}`,
+          personId: null,
+          partOfDay: 'evening' as const,
+          dueOn: '2026-09-30',
+          undated: false,
+          overdueSince: null,
+          done: false,
+        }));
+        const tasks = { date: '2026-09-30', exist: true, listed };
+        const dinners = everyDay('2026-09-30', longest);
+        await open(page, { ...widest, meals, dinners, tasks }, WIDEST_NOW);
+        await enlargeText(page, scale);
+        await expectToFit(page);
+        await expect(page.getByTestId('dinner')).toBeInViewport({ ratio: 1 });
+        const footer = (await page.getByRole('contentinfo').boundingBox())!;
+        for (const [name, total] of [['Today', 10], ['Tasks', 24]] as const) {
+          const section = page.getByRole('region', { name });
+          const rows = section.getByRole('listitem');
+          const count = await rows.count();
+          expect(count).toBeGreaterThanOrEqual(1);
+          await expect(section.getByText(`${total - count} more`)).toBeVisible();
+          const last = (await rows.last().boundingBox())!;
+          expect(last.y + last.height).toBeLessThanOrEqual(footer.y);
+        }
+      });
+
+      test('makes room on a full Home when a dinner is planned, and takes it back', async ({ page }) => {
+        let dinners: HubState['dinners'] = [];
+        await open(page, { events: busyEvents() });
+        await page.route('/api/state', async (route) => {
+          const { version } = (await (await route.fetch()).json()) as HubState;
+          await route.fulfill({ json: sampleState({ version, events: busyEvents(), dinners }) });
+        });
+        await enlargeText(page, scale);
+        const footer = (await page.getByRole('contentinfo').boundingBox())!;
+        const events = page.getByRole('listitem');
+        const before = await events.count();
+        dinners = everyDay('2026-12-25');
+        await pass(page, 60_000);
+        const dinner = page.getByTestId('dinner');
+        await expect(dinner).toBeVisible();
+        await expectToFit(page);
+        const box = (await dinner.boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
+        expect(await events.count()).toBeLessThan(before);
+        dinners = [];
+        await pass(page, 60_000);
+        await expect(dinner).toHaveCount(0);
+        await expect(events).toHaveCount(before);
+      });
+
+      test('lines the dinner up with the events on Home', async ({ page }) => {
+        await open(page, { meals, dinners: everyDay('2026-12-25') });
+        await enlargeText(page, scale);
+        const left = (name: string) =>
+          page.getByText(name, { exact: true }).evaluate((e) => e.getBoundingClientRect().left);
+        expect(await left(meals[0]!.name)).toBeCloseTo(await left('Flight to Denver'), 0);
+        for (const { name, size } of await measure(page)) expect(size, name).toBeGreaterThanOrEqual(32);
       });
 
       test('keeps days as they were in a week with only dinners', async ({ page }) => {

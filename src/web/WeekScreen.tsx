@@ -91,7 +91,7 @@ function useSizes(settings: Settings) {
           <span className={styles.name}>{'\u00a0'}</span>
           <DayWeather
             near
-            day={{ date: '', condition: 'unknown', high: 0, low: 0, precipitationChance: null }}
+            day={{ condition: 'unknown', high: 0, low: 0 }}
           />
         </div>
       </div>

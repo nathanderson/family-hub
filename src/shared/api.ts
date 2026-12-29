@@ -29,13 +29,39 @@ export interface DayForecast {
   low: number;
   /** Percentage, or null when the source has none. */
   precipitationChance: number | null;
+  /** ISO 8601 times. */
+  sunrise: string | null;
+  sunset: string | null;
+  /** The highest of the day. */
+  uvIndex: number | null;
+}
+
+export interface HourForecast {
+  /** When the hour starts, as an ISO 8601 time. */
+  time: string;
+  condition: Condition;
+  isDay: boolean;
+  temperature: number;
+  precipitationChance: number | null;
 }
 
 export interface Weather {
   /** When the hub retrieved this, as an ISO 8601 time. */
   fetchedAt: string;
-  current: { temperature: number; condition: Condition; isDay: boolean };
+  /** Details that the source did not give are null. */
+  current: {
+    temperature: number;
+    condition: Condition;
+    isDay: boolean;
+    feelsLike: number | null;
+    /** Percentage. */
+    humidity: number | null;
+    /** In miles per hour with Fahrenheit, and in kilometers per hour with Celsius. */
+    wind: number | null;
+  };
   days: DayForecast[];
+  /** The hours from the last update on, for longer than the weather is shown without a new one. */
+  hours: HourForecast[];
 }
 
 /** Names of colors in the design system. No two people have the same one. */

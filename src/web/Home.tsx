@@ -10,6 +10,7 @@ import {
   useHomeOrder,
   type TasksProps,
 } from './Tasks.tsx';
+import { dinnerOn, DinnerRow } from './Dinner.tsx';
 import { columns, EventList, NoCalendars, Quiet } from './Events.tsx';
 import { viewWeather } from './freshness.ts';
 import styles from './Home.module.css';
@@ -85,7 +86,7 @@ export function shareSpace(space: number, events: Rows, tasks: Rows): [number, n
 }
 
 /** Measures the lists, because Android's font size setting changes how tall their rows are. */
-function useSharedSpace(events: number, tasks: ListedTask[]) {
+function useSharedSpace(events: number, tasks: ListedTask[], hasDinner: boolean) {
   const lists = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState<[number, number]>([events, tasks.length]);
   const lines = tasks.map((task) => (hasDetail(task) ? 2 : 1)).join('');
@@ -116,7 +117,8 @@ function useSharedSpace(events: number, tasks: ListedTask[]) {
     observer.observe(lists.current!);
     for (const title of lists.current!.querySelectorAll('h2')) observer.observe(title);
     return () => observer.disconnect();
-  }, [events, lines]);
+    // A dinner takes some of the space, without changing the size of anything observed.
+  }, [events, lines, hasDinner]);
   return { lists, events: Math.min(visible[0], events), tasks: Math.min(visible[1], tasks.length) };
 }
 
@@ -127,9 +129,10 @@ function Today({ state, now, onOpen, onToggle }: TodayProps) {
   const today = localDate(now, settings.timeZone);
   const left = eventsLeft(now, events, settings.timeZone);
   const covered = isCovered(today, calendars, settings.timeZone);
+  const dinner = dinnerOn(today, state.dinners);
   const due = tasksToday(state, now);
   const { order, hold } = useHomeOrder(due ?? [], now);
-  const visible = useSharedSpace(left.length, order);
+  const visible = useSharedSpace(left.length, order, dinner !== undefined);
   const hiddenEvents = left.length - visible.events;
   const hiddenTasks = order.length - visible.tasks;
   return (
@@ -159,6 +162,12 @@ function Today({ state, now, onOpen, onToggle }: TodayProps) {
             <Quiet title={covered ? 'Nothing else today' : 'No events to show'} />
           )}
         </div>
+        {/* Outside the list, so that its space is not counted as room for events. */}
+        {dinner && (
+          <div className={columns}>
+            <DinnerRow name={dinner.name} size="wall" />
+          </div>
+        )}
       </section>
       {state.tasks.exist && (
         <section className={styles.section} aria-labelledby="tasks">
@@ -210,7 +219,7 @@ export function Home({ state, lastUpdate, now, onOpen, onToggle }: TasksProps) {
     <Screen name="home" onOpen={onOpen} notice={notice}>
       <div className={styles.home}>
         <Clock now={now} settings={settings} />
-        <Weather view={view} settings={settings} />
+        <Weather view={view} settings={settings} onOpen={() => onOpen({ name: 'weather' })} />
         <Today state={state} now={now} onOpen={onOpen} onToggle={onToggle} />
       </div>
     </Screen>

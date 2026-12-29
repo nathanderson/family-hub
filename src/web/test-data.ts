@@ -10,7 +10,16 @@ const day = (
   high: number,
   low: number,
   precipitationChance: number | null,
-) => ({ date, condition, high, low, precipitationChance });
+) => ({
+  date,
+  condition,
+  high,
+  low,
+  precipitationChance,
+  sunrise: `${date}T12:18:00.000Z`,
+  sunset: `${date}T21:34:00.000Z`,
+  uvIndex: 1.65,
+});
 
 export function sampleState(changes: Partial<HubState> = {}): HubState {
   return {
@@ -86,10 +95,30 @@ export const busyEvents = (visits = 12): CalendarEvent[] => [
   ),
 ];
 
+/** 24 clear hours from the start of this one, one degree colder each, with daylight until 5 PM. */
+export const sampleHours = (now: number): Weather['hours'] =>
+  Array.from({ length: 24 }, (_, i) => {
+    const time = new Date(Math.floor(now / minutes(60)) * minutes(60) + i * minutes(60));
+    return {
+      time: time.toISOString(),
+      condition: 'clear' as const,
+      isDay: time.getUTCHours() >= 12 && time.getUTCHours() < 22,
+      temperature: 50 - i,
+      precipitationChance: i,
+    };
+  });
+
 export function sampleWeather(changes: Partial<Weather> = {}): Weather {
   return {
     fetchedAt: new Date(NOW - minutes(2)).toISOString(),
-    current: { temperature: 47.6, condition: 'partly', isDay: true },
+    current: {
+      temperature: 47.6,
+      condition: 'partly',
+      isDay: true,
+      feelsLike: 42.3,
+      humidity: 61,
+      wind: 8.7,
+    },
     days: [
       day('2026-12-25', 'partly', 54.1, 36.9, 10),
       day('2026-12-26', 'cloudy', 51.2, 39.4, 20),
@@ -100,6 +129,7 @@ export function sampleWeather(changes: Partial<Weather> = {}): Weather {
       day('2026-12-31', 'cloudy', 44, 30, 15),
       day('2027-01-01', 'clear', 41, 27, 5),
     ],
+    hours: sampleHours(NOW),
     ...changes,
   };
 }

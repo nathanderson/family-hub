@@ -36,6 +36,11 @@ export function timeText(time: number, timeZone: string, clockFormat: ClockForma
   return period ? `${digits} ${period}` : digits;
 }
 
+/** A full hour, such as "3 PM", or "15:00" on a 24-hour clock. */
+export function hourText(time: number, timeZone: string, clockFormat: ClockFormat): string {
+  return timeText(time, timeZone, clockFormat).replace(/:00 /, ' ');
+}
+
 /** The date in full, such as "Friday, December 25". */
 export function dateText(time: number, timeZone: string): string {
   const { weekday, month, day } = format(

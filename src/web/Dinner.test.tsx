@@ -105,6 +105,45 @@ test('shows dinners on Our Week, last on their day', async () => {
   expect(document.querySelectorAll('section [data-testid=dinner]')).toHaveLength(2);
 });
 
+test('shows only today’s dinner on Home, below the events, until it is cleared', async () => {
+  await show();
+  expect(screen.queryByTestId('dinner')).toBeNull();
+  state = plan('2026-12-25', pizza);
+  await pass(30_000);
+  expect(day(/^Today$/)).toMatch(/Grandma’s house.*DinnerPizza$/);
+  expect(screen.queryByText('Tacos')).toBeNull();
+  state = plan('2026-12-25', null);
+  await pass(30_000);
+  expect(screen.queryByTestId('dinner')).toBeNull();
+});
+
+test('shows a dinner chosen on the display when Home is next opened', async () => {
+  await show();
+  open('Our Week');
+  open('Open Today, Dec 25');
+  open(/^Dinner/);
+  open('Pasta bake');
+  open('Home');
+  expect(day(/^Today$/)).toMatch(/DinnerPasta bake$/);
+});
+
+test('shows the dinner on Home when nothing is left on the calendar', async () => {
+  state = { ...plan('2026-12-25', pizza), events: [] };
+  await show();
+  expect(day(/^Today$/)).toBe('TodayNothing else todayDinnerPizza');
+});
+
+test('moves on to the new day’s dinner on Home at midnight, even without the hub', async () => {
+  vi.setSystemTime(Date.parse('2026-12-26T04:59:00Z'));
+  state = plan('2026-12-25', pasta);
+  await show();
+  expect(day(/^Today$/)).toContain('DinnerPasta bake');
+  answer = offline;
+  await pass(minutes(1));
+  expect(day(/^Today$/)).toContain('DinnerTacos');
+  expect(screen.queryByText('Pasta bake')).toBeNull();
+});
+
 test('still says that events could be missing on a day with only a dinner', async () => {
   const [family, soccer] = sampleCalendars();
   state = {
