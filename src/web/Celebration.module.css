@@ -1,0 +1,22 @@
+.celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.celebration > canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Stands on the navigation bar's top edge, which is always this far up. */
+.dog {
+  position: absolute;
+  left: 50%;
+  bottom: 134px;
+  height: 480px;
+  aspect-ratio: 1;
+  translate: -50% 0;
+}

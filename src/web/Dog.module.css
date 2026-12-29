@@ -1,0 +1,65 @@
+.dog {
+  height: 100%;
+  animation: appear var(--all) linear both;
+}
+
+.frame {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* All 12 frames, moved along one at a time. */
+.strip {
+  display: block;
+  width: 1200%;
+  height: 100%;
+  animation: frames var(--round) steps(12) infinite;
+}
+
+/* Over to the right and back, in step with the frames that run each way. */
+.zoomies .frame {
+  animation: race var(--round) linear infinite;
+}
+
+.still,
+.still .frame,
+.still .strip {
+  animation: none;
+}
+
+@keyframes frames {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes appear {
+  0% {
+    opacity: 0;
+    transform: translateY(80px) scale(0.8);
+  }
+  6%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(80px) scale(0.8);
+  }
+}
+
+@keyframes race {
+  0%,
+  12% {
+    transform: none;
+  }
+  45%,
+  64% {
+    transform: translateX(300px);
+  }
+  92%,
+  100% {
+    transform: none;
+  }
+}
