@@ -7,7 +7,7 @@ Lets anyone move between the display's screens with one touch, and makes sure th
 ## Requirements
 
 ### Requirement: Navigation bar
-The display SHALL show a navigation bar at the bottom of every screen, with one labeled destination for each screen except the About screen, and the current one marked by more than color.
+The display SHALL show a navigation bar at the bottom of every screen, with one labeled destination for each screen except the About and Weather screens, and the current one marked by more than color.
 
 #### Scenario: Open the calendar
 - **WHEN** someone touches Our Week
@@ -19,6 +19,10 @@ The display SHALL show a navigation bar at the bottom of every screen, with one 
 
 #### Scenario: On the About screen
 - **WHEN** the About screen is open
+- **THEN** the navigation bar is shown with no destination marked as current
+
+#### Scenario: On the Weather screen
+- **WHEN** the Weather screen is open
 - **THEN** the navigation bar is shown with no destination marked as current
 
 #### Scenario: While the hub is unreachable
