@@ -39,10 +39,10 @@ function Icon({ name }: { name: keyof typeof icons }) {
   );
 }
 
-/** A day's dinner on Our Week. */
-export function DinnerRow({ name }: { name: string }) {
+/** A day's dinner, in the columns of its events. It is larger on Home, to be read from a distance. */
+export function DinnerRow({ name, size = 'near' }: { name: string; size?: 'wall' | 'near' }) {
   return (
-    <div className={styles.row} data-testid="dinner">
+    <div className={`${styles.row} ${size === 'wall' ? styles.wall : ''}`} data-testid="dinner">
       <span className={styles.rowLabel}>Dinner</span>
       <Icon name="dinner" />
       <span className={styles.rowName}>{name}</span>

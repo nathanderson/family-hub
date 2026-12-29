@@ -128,7 +128,7 @@ An event on several calendars belongs to the people of all those that are linked
 
 **List your meals on a phone.** Open the phone page from section 4, which starts with Meals.
 
-**Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. When a meal is removed from the list, days that already have it keep it.
+**Choose dinners on the frame.** On Our Week, touch a day and then Dinner. You can plan today and the next six days. Home shows today's dinner below the events. When a meal is removed from the list, days that already have it keep it.
 
 **Set up tasks on a phone.** On the phone page, touch Tasks and then Add a task. Choose when it is due: on a date, every day, on days of the week, or every month. A task can also have no due date, and then it stays on the list until it is done. Above the buttons, the form repeats all of it in words, with the next date.
 
