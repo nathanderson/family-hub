@@ -25,4 +25,4 @@
 - [x] 4.1 Run the types, unit tests, build and browser tests; verify everything passes
 - [x] 4.2 Compare the Weather screen with a real response from Open-Meteo; verify every number, time and icon matches it
 - [x] 4.3 Look at screenshots of Home, Weather and About; verify the X is in the same place on both screens
-- [ ] 4.4 Use it on the frame (needs the owner); verify it opens and closes by touch and can be read from where people stand
+- [x] 4.4 Use it on the frame (needs the owner); verify it opens and closes by touch and can be read from where people stand
