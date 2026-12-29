@@ -12,6 +12,10 @@ export interface TasksProps extends ScreenProps {
 
 const isSame = (a: ListedTask, b: ListedTask) => a.id === b.id && a.dueOn === b.dueOn;
 
+/** Whether doing this task leaves nothing on the list to do. */
+export const isLastTask = (listed: ListedTask[], task: ListedTask) =>
+  listed.every((other) => other.done || isSame(other, task));
+
 /** Marks a task as done, or a done one as not done. */
 export function toggleTask(task: ListedTask): Change {
   const done = !task.done;

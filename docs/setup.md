@@ -139,6 +139,8 @@ For example, to have the kids take turns with the trash on Sunday evenings, choo
 
 **Check tasks off on the frame.** Home and the Tasks screen list what is due today and what has no due date. Touch a task when it is done, and touch it again to undo that. Phones can't check tasks off.
 
+The dog celebrates each finished task, and more so the last one. To have it only sit there, without confetti, turn on Android's **Remove animations** setting, under Accessibility.
+
 **Back it up.** The meals, dinners, tasks, people and links are kept in `data/hub.db` and nowhere else. This copies them, even while the hub runs:
 
 ```sh

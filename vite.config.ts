@@ -14,6 +14,8 @@ export default defineConfig({
     license: { fileName: 'assets/licenses.md' },
   },
   server: {
+    // Not the whole folder: with --host, the network could read config.json and the family's data.
+    fs: { allow: ['../../src', '../../node_modules'] },
     // The hub compares the address a page was opened at with the one it sends changes to.
     proxy: { '/api': { target: `http://127.0.0.1:${DEV_PORT}`, changeOrigin: false } },
   },

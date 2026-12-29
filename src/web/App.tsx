@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import type { ListedTask, Person } from '../shared/api.ts';
 import { daysFrom } from '../shared/days.ts';
 import { AboutScreen } from './AboutScreen.tsx';
-import { TasksScreen, toggleTask } from './Tasks.tsx';
+import { isLastTask, TasksScreen, toggleTask } from './Tasks.tsx';
+import { Celebration, useCelebration } from './Celebration.tsx';
 import { DayScreen } from './DayScreen.tsx';
 import { chooseDinner, DinnerScreen } from './Dinner.tsx';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -32,6 +33,7 @@ function Display({ page, reload }: Props) {
   const isIdle = useIdle(useCallback(() => open({ name: 'home' }), [open]));
   const { hub, change, notSaved } = useHub(page, reload, isIdle);
   const now = useNow();
+  const { celebration, celebrate, stop } = useCelebration();
   // Without the hub's settings the time zone is unknown, so no time is better than a wrong one.
   if (hub.status === 'starting') return null;
   if (hub.status === 'unreached') {
@@ -45,7 +47,11 @@ function Display({ page, reload }: Props) {
   const props = { state: hub.state, lastUpdate: hub.lastUpdate, now, onOpen: open };
   const tasksProps = {
     ...props,
-    onToggle: (task: ListedTask) => change(toggleTask(task)),
+    onToggle: (task: ListedTask) => {
+      change(toggleTask(task));
+      if (task.done) stop();
+      else celebrate(isLastTask(hub.state.tasks.listed, task));
+    },
   };
   const weekProps = { ...props, person, onPerson: setChosen };
   const screen = () => {
@@ -68,7 +74,12 @@ function Display({ page, reload }: Props) {
       />
     );
   };
-  return <NotSaved value={notSaved}>{screen()}</NotSaved>;
+  return (
+    <>
+      <NotSaved value={notSaved}>{screen()}</NotSaved>
+      <Celebration celebration={celebration} />
+    </>
+  );
 }
 
 export function App(props: Props) {

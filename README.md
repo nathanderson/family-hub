@@ -36,6 +36,8 @@ npm run dev
 
 Open <http://localhost:5173>, or <http://localhost:5173/manage> for the phone page. To see it as the frame does, add a device to Chrome's developer tools with a size of 1080 x 1920 and a pixel ratio of 1.
 
+To try out the celebrations for completed tasks, open <http://localhost:5173/celebration.html>. It also shows the frame rate. The page is only on the development server. To open it on the frame or another computer, run `npx vite --host` and use the Network address that it prints, followed by `/celebration.html`. Anyone on the network can then open it, so stop it afterwards.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs the hub on port 8787 and the display on port 5173, both reloading on changes |
