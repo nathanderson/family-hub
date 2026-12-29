@@ -35,7 +35,7 @@
 ## 6. Integration checks
 
 - [x] 6.1 Run `npm run check` with outside network access blocked; verify everything passes
-- [ ] 6.2 Set up the family's real tasks from a phone and use the frame for a week (needs the owner); verify the days, overdue tasks and touch behave as expected
+- [x] 6.2 Set up the family's real tasks from a phone and use the frame for a week (needs the owner); verify the days, overdue tasks and touch behave as expected
 
 ## 7. After the first use
 
