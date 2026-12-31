@@ -27,3 +27,14 @@ The hub SHALL NOT replace stored data that it cannot read.
 #### Scenario: Data from a newer version
 - **WHEN** the data was stored by a newer version of the hub
 - **THEN** the hub exits with a message saying so, and leaves the file as it was
+
+### Requirement: Private data
+The hub SHALL keep other accounts on its computer, apart from administrators, from reading its stored data and the copies that deploys make of it, because they hold secret calendar addresses.
+
+#### Scenario: Another account
+- **WHEN** someone signed in to another ordinary account on the computer tries to open the stored data or a copy made by a deploy
+- **THEN** the computer refuses
+
+#### Scenario: Data from an earlier version
+- **WHEN** the stored data could be read by other accounts and the hub starts with this version
+- **THEN** they can no longer read it by the time calendar addresses are stored
