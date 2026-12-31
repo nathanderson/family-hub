@@ -28,4 +28,4 @@
 ## 4. Integration checks
 
 - [x] 4.1 Run `npm run check` with outside network access blocked; verify everything passes
-- [ ] 4.2 Deploy to the hub (needs the owner); verify all five calendars are listed with their people and events, that another account cannot open `data/hub.db`, and that a calendar added from a phone appears on the frame within one minute and is gone after it is removed
+- [x] 4.2 Deploy to the hub (needs the owner); verify all five calendars are listed with their people and events, that another account cannot open `data/hub.db`, and that a calendar added from a phone appears on the frame within one minute and is gone after it is removed
