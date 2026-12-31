@@ -24,7 +24,7 @@ import styles from './ManagePage.module.css';
 
 const problemIn = ({ message, field }: Refusal): Problem => ({
   text: message,
-  inName: field === 'name',
+  field,
 });
 
 /** Whether the entry was at fault, perhaps because someone else was first. */

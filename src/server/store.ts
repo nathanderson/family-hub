@@ -1,10 +1,19 @@
-import { mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Task, Dinner, Meal, Person, PersonColor, Schedule } from '../shared/api.ts';
 import { byNameAndPart, withoutPerson, type Completion } from '../shared/tasks.ts';
 import { byName } from '../shared/meals.ts';
 import { nameKey } from '../shared/names.ts';
+import type { CalendarConfig } from './config.ts';
+
+export interface StoredCalendar {
+  id: number;
+  name: string;
+  /** Often a secret: whoever has it can read the calendar. Never log it or send it to a page. */
+  url: string;
+  personId: number | null;
+}
 
 /** A problem with the stored data that stops the hub, with a message for the household. */
 export class StoreError extends Error {}
@@ -67,10 +76,53 @@ export const UPGRADES = [
    ALTER TABLE task_person RENAME COLUMN chore_id TO task_id;
    ALTER TABLE completion RENAME COLUMN chore_id TO task_id;
    UPDATE task SET turns = 'time' WHERE turns = 'chore';`,
+  // Calendars moved here from the configuration. Links are part of them, and calendar_link is only
+  // read when they are copied. An id is never used again, so that an old page cannot change
+  // another calendar.
+  `CREATE TABLE calendar (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     key TEXT NOT NULL UNIQUE,
+     url TEXT NOT NULL,
+     person_id INTEGER REFERENCES person (id)
+   ) STRICT;
+   CREATE TABLE calendar_import (imported_on TEXT NOT NULL) STRICT;`,
 ];
 
+/** The number of upgrades that data with calendars has had. */
+const WITH_CALENDARS = 5;
+
+/** Reads only the calendars, and leaves the file as it is. For looking at the hub's from outside. */
+export function readCalendars(path: string): StoredCalendar[] {
+  const missing = `There are no calendars in ${path} yet. Start or deploy this version of the hub first.`;
+  if (!existsSync(path)) throw new StoreError(missing);
+  const db = new DatabaseSync(path, { readOnly: true, timeout: 5_000 });
+  try {
+    const version = db.prepare('PRAGMA user_version').get()!.user_version as number;
+    if (version < WITH_CALENDARS) throw new StoreError(missing);
+    return calendarsIn(db)();
+  } finally {
+    db.close();
+  }
+}
+
+function calendarsIn(db: DatabaseSync): () => StoredCalendar[] {
+  const calendars = db.prepare('SELECT id, name, url, person_id FROM calendar ORDER BY id');
+  return () =>
+    calendars.all().map((row) => ({
+      id: row.id as number,
+      name: row.name as string,
+      url: row.url as string,
+      personId: row.person_id as number | null,
+    }));
+}
+
 function open(path: string, upgrades: string[]): DatabaseSync {
-  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  if (path !== ':memory:') {
+    mkdirSync(dirname(path), { recursive: true });
+    // Holds secret addresses, as do the copies beside it. Other accounts can open none of them.
+    chmodSync(dirname(path), 0o700);
+  }
   const db = new DatabaseSync(path, { timeout: 5_000 });
   try {
     // Nothing may be written before it is certain that the data can be read.
@@ -130,13 +182,18 @@ export function openStore(path: string, upgrades = UPGRADES) {
   const addPerson = db.prepare('INSERT INTO person (name, key, color) VALUES (?, ?, ?)');
   const changePerson = db.prepare('UPDATE person SET name = ?, key = ?, color = ? WHERE id = ?');
   const removePerson = db.prepare('DELETE FROM person WHERE id = ?');
-  const links = db.prepare('SELECT calendar_key, person_id FROM calendar_link');
-  const link = db.prepare(
-    `INSERT INTO calendar_link (calendar_key, person_id) VALUES (?, ?)
-     ON CONFLICT (calendar_key) DO UPDATE SET person_id = excluded.person_id`,
+  const addCalendar = db.prepare(
+    'INSERT INTO calendar (name, key, url, person_id) VALUES (?, ?, ?, ?)',
   );
-  const unlink = db.prepare('DELETE FROM calendar_link WHERE calendar_key = ?');
-  const unlinkAll = db.prepare('DELETE FROM calendar_link WHERE person_id = ?');
+  const changeCalendar = db.prepare(
+    'UPDATE calendar SET name = ?, key = ?, url = coalesce(?, url), person_id = ? WHERE id = ?',
+  );
+  const removeCalendar = db.prepare('DELETE FROM calendar WHERE id = ?');
+  const unlinkAll = db.prepare('UPDATE calendar SET person_id = NULL WHERE person_id = ?');
+  const imported = db.prepare('SELECT 1 FROM calendar_import');
+  const setImported = db.prepare('INSERT INTO calendar_import VALUES (?)');
+  const links = db.prepare('SELECT calendar_key, person_id FROM calendar_link');
+  const clearLinks = db.prepare('DELETE FROM calendar_link');
   const tasks = db.prepare('SELECT * FROM task');
   const addTask = db.prepare(
     `INSERT INTO task (name, turns, turns_from, part_of_day, schedule, carry_over, starts_on)
@@ -334,20 +391,40 @@ export function openStore(path: string, upgrades = UPGRADES) {
       uncomplete.run(id, dueOn);
     },
 
-    /** Finds the person that a calendar is linked to, by the calendar's name. */
-    calendarLinks(): (calendar: string) => number | undefined {
-      const found = new Map(
-        links.all().map((row) => [row.calendar_key as string, row.person_id as number]),
-      );
-      return (calendar) => found.get(nameKey(calendar));
+    /** In the order they were added. */
+    calendars: calendarsIn(db),
+
+    /** Returns its id. The name must not be another calendar's. */
+    addCalendar: ({ name, url, personId }: Omit<StoredCalendar, 'id'>): number =>
+      Number(addCalendar.run(name, nameKey(name), url, personId).lastInsertRowid),
+
+    /** Returns false if there is no such calendar. Without an address, it keeps the one it has. */
+    changeCalendar: (
+      id: number,
+      { name, url, personId }: Omit<StoredCalendar, 'id' | 'url'> & { url?: string | undefined },
+    ): boolean => changeCalendar.run(name, nameKey(name), url ?? null, personId, id).changes > 0,
+
+    removeCalendar(id: number): void {
+      removeCalendar.run(id);
     },
 
-    linkCalendar(calendar: string, personId: number): void {
-      link.run(nameKey(calendar), personId);
-    },
-
-    unlinkCalendar(calendar: string): void {
-      unlink.run(nameKey(calendar));
+    /**
+     * Copies the calendars that used to be in the configuration, with their links to people. Does
+     * so only once, and does not even read them after that.
+     */
+    importCalendars(read: () => CalendarConfig[], today: string): void {
+      if (imported.get()) return;
+      const calendars = read();
+      together(() => {
+        const personOf = new Map(
+          links.all().map((row) => [row.calendar_key as string, row.person_id as number]),
+        );
+        for (const { name, url } of calendars) {
+          addCalendar.run(name, nameKey(name), url, personOf.get(nameKey(name)) ?? null);
+        }
+        clearLinks.run();
+        setImported.run(today);
+      });
     },
 
     close: () => db.close(),

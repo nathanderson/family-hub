@@ -20,7 +20,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 /** A small hub that keeps data and settings where the real one does. */
 const HUB = `
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -29,6 +29,7 @@ const read = (file) => JSON.parse(readFileSync(join(root, file), 'utf8'));
 const { port, live } = read('config.json');
 const { format, exits, failsWhenLive } = read('behavior.json');
 const stop = (message) => { console.error(message); process.exit(1); };
+if (port !== live && statSync(join(root, 'data')).mode & 0o77) stop('Others can read the copy.');
 if (exits) stop('This version is broken.');
 if (failsWhenLive && port === live) stop('Only the real one fails.');
 const db = new DatabaseSync(join(root, 'data/hub.db'), { timeout: 5000 });

@@ -280,9 +280,11 @@ test('says when nothing is left, planned or set up', async () => {
   state = sampleState({ events: [], calendars: [] });
   await pass(30_000);
   expect(screen.getByText('No calendars set up')).toBeTruthy();
+  expect(screen.getByText(state.manageUrl)).toBeTruthy();
   expect(screen.queryByText('Nothing planned')).toBeNull();
   open('Home');
   expect(screen.getByText('No calendars set up')).toBeTruthy();
+  expect(screen.getByText(state.manageUrl)).toBeTruthy();
   expect(screen.queryByText(/^Calendar (out|un)/)).toBeNull();
 });
 

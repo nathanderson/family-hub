@@ -1,12 +1,22 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
 import type { HubState, ManageState } from '../shared/api.ts';
-import { openStore, StoreError, UPGRADES } from './store.ts';
+import { ConfigError, parseCalendars } from './config.ts';
+import { openStore, readCalendars, StoreError, UPGRADES } from './store.ts';
 
 const newPath = () => join(mkdtempSync(join(tmpdir(), 'hub-store-')), 'data/hub.db');
 const names = (store: ReturnType<typeof openStore>) => store.meals().map(({ name }) => name);
@@ -118,17 +128,18 @@ test('adds people to data that has only meals and dinners', () => {
   store.close();
 });
 
-test('keeps people in the order they were added, and their links, when opened again', () => {
+test('keeps people in the order they were added, and their calendars, when opened again', () => {
   const path = newPath();
   const store = openStore(path);
   store.addPerson({ name: 'Reese', color: 'lime' });
   store.addPerson({ name: 'Colby', color: 'green' });
-  store.linkCalendar('FCW Schedule', 1);
+  store.addCalendar({ name: 'FCW Schedule', url: 'https://a.example/', personId: 1 });
   store.close();
   const again = openStore(path);
   expect(again.people().map(({ name }) => name)).toEqual(['Reese', 'Colby']);
-  expect(again.calendarLinks()('fcw schedule')).toBe(1);
-  expect(again.calendarLinks()('Work')).toBeUndefined();
+  expect(again.calendars()).toEqual([
+    { id: 1, name: 'FCW Schedule', url: 'https://a.example/', personId: 1 },
+  ]);
   again.close();
 });
 
@@ -147,17 +158,123 @@ test('unlinks the calendars of a person who is removed, and no others', () => {
   const store = openStore(':memory:');
   store.addPerson({ name: 'Reese', color: 'lime' });
   store.addPerson({ name: 'Colby', color: 'green' });
-  store.linkCalendar('Soccer', 1);
-  store.linkCalendar('School', 1);
-  store.linkCalendar('School', 2);
+  store.addCalendar({ name: 'Soccer', url: 'https://a.example/', personId: 1 });
+  store.addCalendar({ name: 'School', url: 'https://b.example/', personId: 2 });
   store.removePerson(1, '2026-12-28');
   store.removePerson(1, '2026-12-28');
-  const personOf = store.calendarLinks();
-  expect([personOf('Soccer'), personOf('School')]).toEqual([undefined, 2]);
+  expect(store.calendars().map(({ name, personId }) => [name, personId])).toEqual([
+    ['Soccer', null],
+    ['School', 2],
+  ]);
   expect(store.people().map(({ name }) => name)).toEqual(['Colby']);
-  store.unlinkCalendar('School');
-  store.unlinkCalendar('School');
-  expect(store.calendarLinks()('School')).toBeUndefined();
+});
+
+test('adds, changes and removes calendars, and keeps their order', () => {
+  const store = openStore(':memory:');
+  store.addPerson({ name: 'Reese', color: 'lime' });
+  const add = (name: string) => store.addCalendar({ name, url: `https://${name}.example/`, personId: null });
+  const [zoo, art] = [add('Zoo'), add('Art')];
+  expect(() => add('ZOO')).toThrow();
+  expect(() => store.changeCalendar(art, { name: 'zoo', personId: null })).toThrow();
+  expect(store.changeCalendar(zoo, { name: 'ZOO', personId: 1 })).toBe(true);
+  expect(store.changeCalendar(art, { name: 'Art', personId: null, url: 'https://new.example/' })).toBe(true);
+  expect(store.changeCalendar(99, { name: 'Other', personId: null })).toBe(false);
+  expect(store.calendars()).toEqual([
+    { id: zoo, name: 'ZOO', url: 'https://Zoo.example/', personId: 1 },
+    { id: art, name: 'Art', url: 'https://new.example/', personId: null },
+  ]);
+  store.removeCalendar(art);
+  store.removeCalendar(art);
+  // Not the id of the one that was removed, which a phone may still show.
+  expect(add('Art')).toBeGreaterThan(art);
+});
+
+const configured = [
+  { name: 'Soccer', color: 'teal', url: 'webcal://team.example/secret.ics' },
+  { name: 'Family', url: 'https://calendar.example/secret' },
+];
+
+test('copies calendars from the configuration once, in order and with their links', () => {
+  const path = newPath().replace('data/hub.db', 'old.db');
+  const old = new DatabaseSync(path);
+  old.exec(`${UPGRADES.slice(0, 4).join(';')}; PRAGMA user_version = 4;
+    INSERT INTO meal (id, name, key) VALUES (3, 'Tacos', 'tacos');
+    INSERT INTO person VALUES (2, 'Reese', 'reese', 'lime');
+    INSERT INTO calendar_link VALUES ('family', 2), ('gone', 2);`);
+  old.close();
+  const store = openStore(path);
+  store.addTask({ ...trash, personIds: [2] });
+  const read = (calendars: unknown) => () => parseCalendars(calendars);
+  store.importCalendars(read(configured), '2026-12-29');
+  const copied = [
+    { id: 1, name: 'Soccer', url: 'https://team.example/secret.ics', personId: null },
+    { id: 2, name: 'Family', url: 'https://calendar.example/secret', personId: 2 },
+  ];
+  expect(store.calendars()).toEqual(copied);
+  expect(names(store)).toEqual(['Tacos']);
+  expect(store.people()).toHaveLength(1);
+  expect(store.tasks()).toHaveLength(1);
+  // The links are part of the calendars now, so the person can go.
+  store.removePerson(2, '2026-12-29');
+  store.removeCalendar(1);
+  store.close();
+
+  const again = openStore(path);
+  for (const changed of [configured, [], {}, [{ name: 7 }]]) {
+    again.importCalendars(read(changed), '2026-12-30');
+    expect(again.calendars()).toEqual([{ ...copied[1], personId: null }]);
+  }
+  again.close();
+});
+
+test('never copies later when there was nothing to copy at first', () => {
+  const store = openStore(':memory:');
+  store.importCalendars(() => [], '2026-12-29');
+  store.importCalendars(() => parseCalendars(configured), '2026-12-30');
+  expect(store.calendars()).toEqual([]);
+});
+
+test('copies all calendars or none, and tries again', () => {
+  const store = openStore(':memory:');
+  const invalid = () => parseCalendars([configured[0], { ...configured[1], name: 'SOCCER' }]);
+  const attempt = () => store.importCalendars(invalid, '2026-12-29');
+  expect(attempt).toThrow(ConfigError);
+  expect(attempt).not.toThrow('secret');
+  // Fails at the second one, as if the hub stopped there.
+  const twice = [configured[0]!, configured[0]!];
+  expect(() => store.importCalendars(() => twice, '2026-12-29')).toThrow();
+  expect(store.calendars()).toEqual([]);
+  store.importCalendars(() => parseCalendars(configured), '2026-12-29');
+  expect(store.calendars()).toHaveLength(2);
+});
+
+test('reads calendars from outside without changing the file', () => {
+  const path = newPath();
+  expect(() => readCalendars(path)).toThrow('Start or deploy this version');
+  const store = openStore(path);
+  store.addCalendar({ name: 'Family', url: 'https://a.example/', personId: null });
+  store.close();
+  const before = readFileSync(path);
+  expect(readCalendars(path).map(({ name }) => name)).toEqual(['Family']);
+  expect(readFileSync(path).equals(before)).toBe(true);
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA user_version = 4');
+  db.close();
+  expect(() => readCalendars(path)).toThrow('Start or deploy this version');
+});
+
+test('closes the folder of the data to other accounts', () => {
+  const mode = (path: string) => statSync(path).mode & 0o777;
+  const root = mkdtempSync(join(tmpdir(), 'hub-store-'));
+  openStore(join(root, 'new/hub.db')).close();
+  expect(mode(join(root, 'new'))).toBe(0o700);
+
+  mkdirSync(join(root, 'old/backups'), { recursive: true });
+  chmodSync(join(root, 'old'), 0o755);
+  // As a deployed version reaches it.
+  symlinkSync('old', join(root, 'link'));
+  openStore(join(root, 'link/hub.db')).close();
+  expect(mode(join(root, 'old'))).toBe(0o700);
 });
 
 const trash = {
@@ -171,7 +288,7 @@ const trash = {
   startsOn: '2026-12-29',
 };
 
-test('adds tasks to data that has meals, dinners, people and links', () => {
+test('adds tasks to data that has meals, dinners and people', () => {
   const path = newPath().replace('data/hub.db', 'old.db');
   const old = new DatabaseSync(path);
   old.exec(`${UPGRADES[0]}; ${UPGRADES[1]}; PRAGMA user_version = 2;
@@ -184,7 +301,6 @@ test('adds tasks to data that has meals, dinners, people and links', () => {
   expect(names(store)).toEqual(['Tacos']);
   expect(store.dinners('2026-12-25', '2026-12-25')).toHaveLength(1);
   expect(store.people()).toEqual([{ id: 2, name: 'Reese', color: 'lime' }]);
-  expect(store.calendarLinks()('Soccer')).toBe(2);
   expect(store.tasks()).toEqual([]);
   store.addTask({ ...trash, personIds: [2] });
   store.close();
@@ -213,7 +329,8 @@ test('turns chores into tasks, with their people, turns and completions', () => 
   store.completeTask(1, completion);
   store.close();
   const back = new DatabaseSync(path);
-  back.exec(`UPDATE task SET turns = 'chore' WHERE turns = 'time';
+  back.exec(`DROP TABLE calendar; DROP TABLE calendar_import;
+    UPDATE task SET turns = 'chore' WHERE turns = 'time';
     ALTER TABLE completion RENAME COLUMN task_id TO chore_id;
     ALTER TABLE task_person RENAME COLUMN task_id TO chore_id;
     ALTER TABLE task_person RENAME TO chore_person;
@@ -267,7 +384,6 @@ test('leaves the tasks of a person who is removed to anyone', () => {
   const store = openStore(':memory:');
   store.addPerson({ name: 'Reese', color: 'lime' });
   store.addPerson({ name: 'Colby', color: 'green' });
-  store.linkCalendar('Soccer', 1);
   store.addTask({ ...trash, name: 'A', personIds: [1] });
   store.addTask({ ...trash, name: 'B', personIds: [2] });
   store.removePerson(1, '2026-12-28');

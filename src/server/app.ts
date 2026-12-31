@@ -8,6 +8,7 @@ import Fastify, {
 } from 'fastify';
 import {
   CALENDAR_DAYS,
+  type CalendarCheck,
   type Health,
   type HubState,
   type ManageState,
@@ -17,27 +18,24 @@ import {
 } from '../shared/api.ts';
 import { checkTask, fromNextTurn, isOver, listTasks } from '../shared/tasks.ts';
 import { addDays, daysFrom } from '../shared/days.ts';
+import { checkCalendarName } from '../shared/calendars.ts';
 import { checkMealName } from '../shared/meals.ts';
 import { checkPerson } from '../shared/people.ts';
 import { eventPeople } from './event-people.ts';
-import { combineEvents, type Occurrence } from './occurrences.ts';
+import { FeedError, type FeedEvents, type FeedProblem } from './calendar-feed.ts';
+import type { Feeds } from './calendar-feeds.ts';
+import { feedAddress } from './config.ts';
+import { combineEvents } from './occurrences.ts';
 import { isFromOwnPage } from './own-pages.ts';
 import type { Store } from './store.ts';
 import type { WebBuild } from './web-build.ts';
 import { wallTime } from './zoned-time.ts';
 
-export interface CalendarSource {
-  readonly name: string;
-  readonly feed: {
-    readonly latest: Occurrence[] | null;
-    readonly lastSuccess: Date | null;
-  };
-}
-
 export interface AppOptions {
   settings: Settings;
   weather: { readonly latest: Weather | null };
-  calendars: readonly CalendarSource[];
+  /** What was retrieved from the calendars in the store. */
+  feeds: Feeds;
   store: Store;
   /** Where other devices find the phone page. */
   manageUrl: string;
@@ -51,6 +49,26 @@ export interface AppOptions {
 const NOT_LISTED = 'That meal is no longer in the list.';
 const NO_SUCH_TASK = 'That task is no longer in the list.';
 const NO_SUCH_PERSON = 'That person is no longer in the list.';
+const NO_SUCH_CALENDAR = 'That calendar is no longer in the list.';
+
+const ADDRESS_PROBLEMS: Record<FeedProblem, string> = {
+  'no answer': 'The calendar’s site didn’t answer. Check the address, or try again later.',
+  refused: 'The calendar’s site didn’t accept the address. Copy it again, in case it has changed.',
+  'not a calendar':
+    'That address doesn’t lead to a calendar. In Google Calendar’s settings, copy the “Secret address in iCal format”. On other sites, look for “Subscribe” or “iCal”.',
+  'too large': 'That calendar is too large. The hub reads up to 10 MB.',
+};
+
+/** An answer other than what was asked for. */
+class Refusing extends Error {
+  readonly status: number;
+  readonly refusal: Refusal;
+  constructor(status: number, refusal: Refusal) {
+    super(refusal.message);
+    this.status = status;
+    this.refusal = refusal;
+  }
+}
 
 /** A field of a request's body, which can be anything at all. */
 const entry = (body: unknown, name: string): unknown =>
@@ -59,7 +77,7 @@ const entry = (body: unknown, name: string): unknown =>
 export function buildApp({
   settings,
   weather,
-  calendars,
+  feeds,
   store,
   manageUrl,
   deployed = null,
@@ -70,8 +88,17 @@ export function buildApp({
   const app = Fastify({
     logger,
     logController: new LogController({ disableRequestLogging: true }),
-    // Addresses contain the names of calendars, which can be long once they are encoded.
-    routerOptions: { maxParamLength: 2_000 },
+  });
+  app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, _, reply) => {
+    if (error instanceof Refusing) return refuse(reply, error.status, error.refusal);
+    const status = error.statusCode ?? 500;
+    if (status < 500) {
+      // The message can quote what was sent, which can hold a calendar's address.
+      app.log.warn(`A request could not be read (${error.code ?? status})`);
+      return refuse(reply, status, { message: 'The hub couldn’t read that request.' });
+    }
+    app.log.error(error);
+    return refuse(reply, status, { message: 'Something went wrong in the hub.' });
   });
   const version = web?.version ?? 'development';
   // Copied field by field so that nothing else in the configuration, such as the home's
@@ -95,19 +122,22 @@ export function buildApp({
   const state = (): HubState => {
     const date = today();
     const people = store.people();
-    const personOf = store.calendarLinks();
+    const calendars = store.calendars().map((calendar) => ({
+      ...calendar,
+      feed: feeds.get(calendar.id),
+    }));
     const tasks = store.tasks();
-    const linkedTo = calendars.map(({ name }) => personOf(name));
+    const linkedTo = calendars.map(({ personId }) => personId ?? undefined);
     return {
       version,
       settings: { locationName, timeZone, temperatureUnit, clockFormat },
       weather: weather.latest,
       calendars: calendars.map(({ name, feed }) => ({
         name,
-        lastUpdated: feed.lastSuccess?.toISOString() ?? null,
+        lastUpdated: feed?.lastSuccess?.toISOString() ?? null,
       })),
       // Worked out for each answer, so that a new person or link does not wait for the calendars.
-      events: combineEvents(calendars.map(({ feed }) => feed.latest ?? [])).map(
+      events: combineEvents(calendars.map(({ feed }) => feed?.latest?.occurrences ?? [])).map(
         ({ event, calendars }) => ({
           ...event,
           people: eventPeople(event.title, calendars.map((calendar) => linkedTo[calendar]), people),
@@ -169,15 +199,21 @@ export function buildApp({
     return state();
   });
 
+  const about = (url: string, feed: FeedEvents | null | undefined): CalendarCheck => ({
+    site: new URL(url).host,
+    feedName: feed?.name ?? null,
+  });
   const manage = (): ManageState => {
     const completions = store.completions();
-    const personOf = store.calendarLinks();
     return {
       meals: store.meals(),
       people: store.people(),
-      calendars: calendars.map(({ name }) => ({
+      // Picked one by one, because the address is a secret and this page has no sign-in.
+      calendars: store.calendars().map(({ id, name, personId, url }) => ({
+        id,
         name,
-        personId: personOf(name) ?? null,
+        personId,
+        ...about(url, feeds.get(id)?.latest),
       })),
       tasks: store
         .tasks()
@@ -266,21 +302,70 @@ export function buildApp({
     return manage();
   });
 
-  type OfCalendar = { Params: { name: string } };
-  app.put<OfCalendar>('/api/calendar-links/:name', (request, reply) => {
-    const calendar = calendars.find(({ name }) => name === request.params.name);
-    if (!calendar)
-      return refuse(reply, 404, {
-        message: 'That calendar is no longer set up.',
-      });
-    const personId = entry(request.body, 'personId');
+  type OfCalendar = { Params: { id: string } };
+  /** Reads the address that someone entered. It must not get into the answer or the log. */
+  const retrieve = async (body: unknown) => {
+    const input = entry(body, 'address');
+    const url = feedAddress(input);
+    if (!url) {
+      const isEmpty = typeof input !== 'string' || input.trim() === '';
+      const message = isEmpty
+        ? 'Enter the calendar’s address.'
+        : 'That isn’t a web address. It should start with https:// or webcal://.';
+      throw new Refusing(400, { message, field: 'address' });
+    }
+    try {
+      return { url, first: await feeds.retrieve(url) };
+    } catch (error) {
+      if (!(error instanceof FeedError)) throw error;
+      app.log.info(`A calendar's address was not accepted: ${error.message}`);
+      throw new Refusing(400, { message: ADDRESS_PROBLEMS[error.problem], field: 'address' });
+    }
+  };
+  /** The name and person to save, for a new calendar or for the one that has the id. */
+  const checkCalendar = (body: unknown, id?: number) => {
+    const calendars = store.calendars();
+    if (id !== undefined && !calendars.some((calendar) => calendar.id === id)) {
+      throw new Refusing(404, { message: NO_SUCH_CALENDAR });
+    }
+    const others = calendars.filter((calendar) => calendar.id !== id);
+    const checked = checkCalendarName(entry(body, 'name'), others);
+    if ('problem' in checked) throw new Refusing(400, { message: checked.problem, field: 'name' });
+    const personId = entry(body, 'personId');
+    if (personId === null) return { name: checked.name, personId };
     const person = store.people().find(({ id }) => id === personId);
-    if (!person) return refuse(reply, 409, { message: NO_SUCH_PERSON });
-    store.linkCalendar(calendar.name, person.id);
+    if (!person) throw new Refusing(409, { message: NO_SUCH_PERSON, field: 'person' });
+    return { name: checked.name, personId: person.id };
+  };
+
+  app.post('/api/calendar-checks', async ({ body }): Promise<CalendarCheck> => {
+    const { url, first } = await retrieve(body);
+    return about(url, first);
+  });
+  // Both check before retrieving, to say at once what is wrong, and again after it, because
+  // another phone can have changed something in the meantime.
+  app.post('/api/calendars', async ({ body }) => {
+    checkCalendar(body);
+    const { url, first } = await retrieve(body);
+    feeds.start(store.addCalendar({ ...checkCalendar(body), url }), url, first);
     return manage();
   });
-  app.delete<OfCalendar>('/api/calendar-links/:name', (request) => {
-    store.unlinkCalendar(request.params.name);
+  app.put<OfCalendar>('/api/calendars/:id', async ({ params, body }) => {
+    const id = Number(params.id);
+    const checked = checkCalendar(body, id);
+    if (entry(body, 'address') === undefined) {
+      store.changeCalendar(id, checked);
+      return manage();
+    }
+    const { url, first } = await retrieve(body);
+    store.changeCalendar(id, { ...checkCalendar(body, id), url });
+    feeds.start(id, url, first);
+    return manage();
+  });
+  app.delete<OfCalendar>('/api/calendars/:id', ({ params }) => {
+    const id = Number(params.id);
+    store.removeCalendar(id);
+    feeds.stop(id);
     return manage();
   });
 
@@ -291,9 +376,9 @@ export function buildApp({
       version,
       deployed,
       weather: { lastRetrievedAt: weather.latest?.fetchedAt ?? null },
-      calendars: calendars.map(({ name, feed }) => ({
+      calendars: store.calendars().map(({ id, name }) => ({
         name,
-        lastRetrievedAt: feed.lastSuccess?.toISOString() ?? null,
+        lastRetrievedAt: feeds.get(id)?.lastSuccess?.toISOString() ?? null,
       })),
     }),
   );

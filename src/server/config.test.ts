@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { loadConfig, parseConfig } from './config.ts';
+import { loadConfig, parseCalendars, parseConfig } from './config.ts';
 
 const required = {
   locationName: 'Home',
@@ -69,7 +69,7 @@ test('reads several calendars, and subscription addresses as secure ones', () =>
     { name: ' Soccer ', url: 'webcal://team.example/games.ics' },
     { name: 'Club', url: 'http://club.example/all.ics' },
   ];
-  expect(parseConfig({ ...required, calendars }).calendars).toEqual([
+  expect(parseCalendars(calendars)).toEqual([
     calendars[0],
     { name: 'Soccer', url: 'https://team.example/games.ics' },
     calendars[2],
@@ -85,18 +85,23 @@ test.each([
 ])('explains a calendar with %j, without its address', (change, message) => {
   const good = { name: 'Soccer', url: secret };
   const calendars = [{ ...good, name: 'Family' }, { ...good, ...change }];
-  const read = () => parseConfig({ ...required, calendars });
+  const read = () => parseCalendars(calendars);
   expect(read).toThrow(message);
   expect(read).not.toThrow('abc123');
 });
 
 test.each(['teal', 'red', 7, null])('ignores the color %j that earlier versions asked for', (color) => {
   const calendars = [{ name: 'Family', color, url: secret }];
-  expect(parseConfig({ ...required, calendars }).calendars).toEqual([{ name: 'Family', url: secret }]);
+  expect(parseCalendars(calendars)).toEqual([{ name: 'Family', url: secret }]);
 });
 
 test('rejects calendars that are not a list', () => {
-  expect(() => parseConfig({ ...required, calendars: {} })).toThrow('"calendars" must be a list');
+  expect(() => parseCalendars({})).toThrow('"calendars" must be a list');
+});
+
+test.each([[[{ name: 7 }]], [{}], ['none']])('leaves calendars as they are, even %j', (calendars) => {
+  // Once they have been copied, a mistake in them must not stop the hub.
+  expect(parseConfig({ ...required, calendars }).calendars).toEqual(calendars);
 });
 
 test.each([`{"calendars":[{"url":"${secret}" "name"`, `{"url": ${secret}}`, `"${secret}`])(

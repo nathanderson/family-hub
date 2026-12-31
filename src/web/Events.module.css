@@ -137,6 +137,11 @@
   font: var(--text-body);
 }
 
+.address {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 .quiet p + p {
   font: var(--text-label);
   color: var(--ink-muted);

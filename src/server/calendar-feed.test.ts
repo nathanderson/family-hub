@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fetchOccurrences, readFeed } from './calendar-feed.ts';
+import { FeedError, fetchOccurrences, readFeed } from './calendar-feed.ts';
 import { combineEvents } from './occurrences.ts';
 
 // These run with the system in Asia/Tokyo, so reading a time in the system's zone would fail.
@@ -248,4 +248,36 @@ test('describes a slow source without its address', async () => {
   await expect(fetchOccurrences('https://a.example/secret', HOME, slow)).rejects.toThrow(
     /^no answer within 20 seconds$/,
   );
+});
+
+test.each([
+  [['X-WR-CALNAME:Nathan Tennis'], 'Nathan Tennis'],
+  [['X-WR-CALNAME;VALUE=TEXT:GU19 NAL'], 'GU19 NAL'],
+  [['X-WR-CALNAME:Games\\, home \\& away\\nand more\\\\'], 'Games, home \\& away and more\\'],
+  [['X-WR-CALNAME:Anderson Fam', ' ily Cal', '\tendar'], 'Anderson Family Calendar'],
+  [['NAME:Newer', 'X-WR-CALNAME:Older'], 'Older'],
+  [['NAME;LANGUAGE=en:Newer'], 'Newer'],
+  [['BEGIN:VLOCATION', 'NAME:Stadium', 'END:VLOCATION'], null],
+  [['X-WR-CALNAME: '], null],
+  [[], null],
+  [['X-WR-CALNAME:nathan@example.com'], null],
+  [['X-WR-CALNAME:Work (nathan@example.com)'], null],
+  [[`X-WR-CALNAME:${'x'.repeat(41)}`], 'x'.repeat(40)],
+  [[`X-WR-CALNAME:${'x'.repeat(39)}⚽️`], `${'x'.repeat(39)}⚽`],
+  [[`X-WR-CALNAME:${'x'.repeat(39)}🏀`], 'x'.repeat(39)],
+])('reads the name in %j', (lines, name) => {
+  expect(read(DAY, ...lines, event('DTSTART:20261226T180000')).name).toBe(name);
+  expect(read(DAY, ...lines)).toMatchObject({ name, occurrences: [] });
+});
+
+test.each([
+  ['refused', async () => new Response('secret', { status: 403 })],
+  ['not a calendar', async () => new Response('<html>secret</html>')],
+  ['no answer', async () => { throw new TypeError('https://a.example/secret'); }],
+  ['no answer', async () => new Response(new ReadableStream({ pull: (c) => c.error(new Error('secret')) }))],
+])('says what kind of problem it is: %s', async (problem, fetcher) => {
+  const error = await fetchOccurrences('https://a.example/secret', HOME, fetcher as typeof fetch).catch((e) => e);
+  expect(error).toBeInstanceOf(FeedError);
+  expect(error.problem).toBe(problem);
+  expect(error.message).not.toMatch(/secret|a\.example/);
 });

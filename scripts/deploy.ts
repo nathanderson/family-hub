@@ -147,7 +147,8 @@ async function tryOut(version: string, root: string, config: object, startTime: 
   const port = await freePort();
   const settings = join(version, 'config.json');
   const data = join(version, 'data');
-  mkdirSync(data);
+  // Closed to other accounts before the copy is in it, because it holds secret addresses.
+  mkdirSync(data, { mode: 0o700 });
   if (existsSync(join(root, 'data/hub.db'))) {
     await copyData(join(root, 'data/hub.db'), join(data, 'hub.db'));
   }

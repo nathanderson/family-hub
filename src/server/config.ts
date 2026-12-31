@@ -12,11 +12,15 @@ export interface Config extends Settings {
   latitude: number;
   longitude: number;
   port: number;
-  calendars: CalendarConfig[];
+  /** As it is in the file, because it only matters until the calendars have been copied. */
+  calendars: unknown;
 }
 
 /** A problem the household can fix, with a message written for them. */
 export class ConfigError extends Error {}
+
+const problemsError = (problems: string[]) =>
+  new ConfigError(`The configuration has problems:\n  ${problems.join('\n  ')}`);
 
 const KNOWN = [
   'locationName',
@@ -40,19 +44,19 @@ function isTimeZone(value: string): boolean {
   }
 }
 
+const LONGEST_ADDRESS = 2_000;
+
 /** Returns null for anything that is not a web address. */
-function feedAddress(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+export function feedAddress(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > LONGEST_ADDRESS) return null;
   const url = URL.parse(value.trim().replace(/^webcals?:/i, 'https:'));
   return url && /^https?:$/.test(url.protocol) ? url.href : null;
 }
 
-/** Messages name the calendar and never quote its address. */
-function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
-  if (!Array.isArray(input)) {
-    problems.push('"calendars" must be a list.');
-    return [];
-  }
+/** Reads the calendars to copy. Messages name the calendar and never quote its address. */
+export function parseCalendars(input: unknown): CalendarConfig[] {
+  if (!Array.isArray(input)) throw problemsError(['"calendars" must be a list.']);
+  const problems: string[] = [];
   const calendars = input.map((item: unknown, i): CalendarConfig => {
     const raw = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>;
     const name = typeof raw.name === 'string' ? raw.name.trim() : '';
@@ -66,7 +70,6 @@ function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
     }
     return { name, url: url ?? '' };
   });
-  // Links to people refer to calendars by name.
   for (const [i, { name }] of calendars.entries()) {
     const first = calendars.findIndex((other) => nameKey(other.name) === nameKey(name));
     if (name && first < i) {
@@ -75,6 +78,7 @@ function parseCalendars(input: unknown, problems: string[]): CalendarConfig[] {
       );
     }
   }
+  if (problems.length > 0) throw problemsError(problems);
   return calendars;
 }
 
@@ -134,16 +138,14 @@ export function parseConfig(input: unknown): Config {
       (v) => Number.isInteger(v) && between(1, 65535)(v),
       'must be a whole number from 1 to 65535',
     ),
-    calendars: parseCalendars(raw.calendars ?? [], problems),
+    calendars: raw.calendars ?? [],
   };
 
   // Catches misspelled optional settings, which would otherwise be ignored silently.
   for (const name of Object.keys(raw)) {
     if (!KNOWN.includes(name)) problems.push(`"${name}" is not a setting.`);
   }
-  if (problems.length > 0) {
-    throw new ConfigError(`The configuration has problems:\n  ${problems.join('\n  ')}`);
-  }
+  if (problems.length > 0) throw problemsError(problems);
   return config;
 }
 

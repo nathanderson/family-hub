@@ -222,13 +222,18 @@ for (const width of [360, 430]) {
       await expectUsable(page);
 
       await page.getByRole('link', { name: 'Calendars' }).tap();
-      await page.getByLabel('Soccer').selectOption('Reese');
-      await expect(page.getByText('Soccer is now linked to Reese')).toBeVisible();
-      await page.getByLabel('Family').selectOption(longest);
-      await expect(page.getByText(`Family is now linked to ${longest}`)).toBeVisible();
+      const link = async (calendar: string, before: string, person: string) => {
+        await page.getByRole('button', { name: `Edit ${calendar}, linked to ${before}` }).tap();
+        await page.getByLabel('Whose events they are').selectOption(person);
+        await expectUsable(page);
+        await page.getByRole('button', { name: 'Save' }).tap();
+        const now = person === 'Nobody' ? 'nobody' : person;
+        await expect(page.getByText(`${calendar} is now linked to ${now}`)).toBeVisible();
+      };
+      await link('Soccer', 'nobody', 'Reese');
+      await link('Family', 'nobody', longest);
       await expectUsable(page);
-      await page.getByLabel('Family').selectOption('Nobody');
-      await expect(page.getByText('Family is now linked to nobody')).toBeVisible();
+      await link('Family', longest, 'Nobody');
 
       await page.goBack();
       await page.getByRole('button', { name: `Edit ${longest}` }).tap();
@@ -291,11 +296,18 @@ for (const width of [360, 430]) {
       await page.getByRole('link', { name: 'Calendars' }).focus();
       await press('Enter');
       await expect(page.getByRole('heading', { name: 'Calendars' })).toBeVisible();
+      // Past the address and Continue.
+      await press('Tab', 3);
+      await expect(page.getByRole('button', { name: 'Edit Family' })).toBeFocused();
+      await press('Enter');
+      await expect(page.getByLabel('Name')).toBeFocused();
       await press('Tab');
-      await expect(page.getByLabel('Family')).toBeFocused();
+      await expect(page.getByLabel('Whose events they are')).toBeFocused();
       await page.keyboard.type('Reese');
+      await press('Tab', 2);
+      await press('Enter');
       await expect(page.getByText('Family is now linked to Reese Ann')).toBeVisible();
-      await expect(page.getByLabel('Family')).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Edit Family' })).toBeFocused();
     });
   });
 }

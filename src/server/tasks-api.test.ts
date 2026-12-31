@@ -2,13 +2,14 @@ import type { InjectOptions } from 'fastify';
 import { afterEach, expect, test, vi } from 'vitest';
 import { sampleState } from '../web/test-data.ts';
 import { buildApp } from './app.ts';
+import { stillFeeds } from './still-feeds.ts';
 import { openStore } from './store.ts';
 
 const build = () =>
   buildApp({
     settings: sampleState().settings,
     weather: { latest: null },
-    calendars: [],
+    feeds: stillFeeds(),
     store: openStore(':memory:'),
     manageUrl: '',
   });

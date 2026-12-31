@@ -98,7 +98,7 @@ export function EventList({ events, calendars, people, settings, size = 'wall', 
 export const columns = styles.columns;
 
 /** Takes the place of a list with nothing in it. */
-export function Quiet({ title, children }: { title: string; children?: string }) {
+export function Quiet({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className={styles.quiet}>
       <p>{title}</p>
@@ -107,6 +107,10 @@ export function Quiet({ title, children }: { title: string; children?: string })
   );
 }
 
-export function NoCalendars() {
-  return <Quiet title="No calendars set up">Add them to the hub’s configuration.</Quiet>;
+export function NoCalendars({ manageUrl }: { manageUrl: string }) {
+  return (
+    <Quiet title="No calendars set up">
+      Add them on a phone, at <span className={styles.address}>{manageUrl}</span>
+    </Quiet>
+  );
 }

@@ -12,22 +12,44 @@ export class RefreshingCache<T> {
   #stopped = false;
   readonly #retrieve: () => Promise<T>;
   readonly #onError: (error: unknown) => void;
+  readonly #onValue: ((value: T) => void) | undefined;
+  #first: T | undefined;
 
-  constructor(retrieve: () => Promise<T>, onError: (error: unknown) => void) {
+  /** With a first value, which has just been retrieved, the next request can wait. */
+  constructor(
+    retrieve: () => Promise<T>,
+    onError: (error: unknown) => void,
+    { first, onValue }: { first?: T | undefined; onValue?: (value: T) => void } = {},
+  ) {
     this.#retrieve = retrieve;
     this.#onError = onError;
+    this.#onValue = onValue;
+    this.#first = first;
   }
 
   async start(): Promise<void> {
     let delay = REFRESH_MS;
-    try {
-      this.latest = await this.#retrieve();
-      this.lastSuccess = new Date();
-    } catch (error) {
-      delay = RETRY_MS;
-      this.#onError(error);
+    if (this.#first !== undefined) {
+      this.#keep(this.#first);
+      this.#first = undefined;
+    } else {
+      try {
+        const value = await this.#retrieve();
+        if (this.#stopped) return;
+        this.#keep(value);
+      } catch (error) {
+        if (this.#stopped) return;
+        delay = RETRY_MS;
+        this.#onError(error);
+      }
     }
-    if (!this.#stopped) this.#timer = setTimeout(() => void this.start(), delay);
+    this.#timer = setTimeout(() => void this.start(), delay);
+  }
+
+  #keep(value: T): void {
+    this.latest = value;
+    this.lastSuccess = new Date();
+    this.#onValue?.(value);
   }
 
   stop(): void {
