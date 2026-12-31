@@ -5,11 +5,5 @@
   "timeZone": "America/New_York",
   "temperatureUnit": "fahrenheit",
   "clockFormat": "12h",
-  "port": 8080,
-  "calendars": [
-    {
-      "name": "Holidays",
-      "url": "https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics"
-    }
-  ]
+  "port": 8080
 }

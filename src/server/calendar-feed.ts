@@ -1,5 +1,6 @@
 import ICAL from 'ical.js';
 import { CALENDAR_DAYS } from '../shared/api.ts';
+import { LONGEST_CALENDAR_NAME } from '../shared/calendars.ts';
 import type { Occurrence } from './occurrences.ts';
 import { instantOf, isNamedZone, wallTime } from './zoned-time.ts';
 
@@ -9,6 +10,17 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_TEXT = 200;
 /** Far more than any real event repeats, and few enough to give up on a broken rule quickly. */
 const MAX_STEPS = 20_000;
+
+export type FeedProblem = 'no answer' | 'refused' | 'not a calendar' | 'too large';
+
+/** Why a calendar could not be read. The message is for the log, and never holds the address. */
+export class FeedError extends Error {
+  readonly problem: FeedProblem;
+  constructor(problem: FeedProblem, message: string) {
+    super(message);
+    this.problem = problem;
+  }
+}
 
 /** A time zone, whether named or defined by the feed. Wall times are as in zoned-time.ts. */
 interface Zone {
@@ -176,14 +188,37 @@ function repeats({ component, start }: ParsedEvent, zoneFor: ZoneFor, from: numb
 }
 
 export interface FeedEvents {
+  /** What the calendar calls itself, if that can be shown. */
+  name: string | null;
   occurrences: Occurrence[];
   /** How many of the feed's events could not be understood. */
   unreadable: number;
 }
 
+/** Main Google calendars can be named after their account, which is nobody else's business. */
+const HAS_EMAIL = /\S@\S/;
+
+function feedName(feed: string): string | null {
+  const line = (name: string, text: string) =>
+    new RegExp(`^${name}(?:;[^:\\n]*)?:(.*(?:\\n[ \\t].*)*)`, 'im').exec(text)?.[1];
+  // Other parts of a feed can have a NAME too, so only the lines before them count.
+  const header = /^BEGIN:VCALENDAR[^]*?(?=^(?:BEGIN|END):(?!VCALENDAR))/im.exec(feed)?.[0] ?? feed;
+  const name = (line('X-WR-CALNAME', feed) ?? line('NAME', header) ?? '')
+    .replace(/\n[ \t]/g, '')
+    .replace(/\\([nN,;\\])/g, (_, escaped: string) => (/n/i.test(escaped) ? ' ' : escaped))
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!name || HAS_EMAIL.test(name)) return null;
+  // Without half of a character that takes two places.
+  return name.slice(0, LONGEST_CALENDAR_NAME).replace(/[\uD800-\uDBFF]$/, '').trim();
+}
+
 /** Every occurrence that touches the days from today on, in the household's time zone. */
 export function readFeed(feed: string, timeZone: string, now: number): FeedEvents {
-  if (!/^BEGIN:VCALENDAR/im.test(feed)) throw new Error('the address did not return a calendar');
+  if (!/^BEGIN:VCALENDAR/im.test(feed)) {
+    throw new FeedError('not a calendar', 'the address did not return a calendar');
+  }
   const household = namedZone(timeZone);
   const zones = definedZones(feed);
   const feedZone = /^X-WR-TIMEZONE:(.+)$/im.exec(feed)?.[1]?.trim();
@@ -276,7 +311,7 @@ export function readFeed(feed: string, timeZone: string, now: number): FeedEvent
       unreadable++;
     }
   }
-  return { occurrences: [...occurrences.values()], unreadable };
+  return { name: feedName(feed), occurrences: [...occurrences.values()], unreadable };
 }
 
 async function readBody(response: Response): Promise<string> {
@@ -285,19 +320,22 @@ async function readBody(response: Response): Promise<string> {
   let body = '';
   for await (const chunk of response.body ?? []) {
     size += chunk.byteLength;
-    if (size > MAX_BYTES) throw new Error('the calendar is larger than 10 MB');
+    if (size > MAX_BYTES) {
+      throw new FeedError('too large', 'the calendar is larger than 10 MB');
+    }
     body += decoder.decode(chunk, { stream: true });
   }
   return body + decoder.decode();
 }
 
 /** Describes a failed request without quoting the address, which built-in messages can do. */
-function requestProblem(error: unknown): Error {
+function requestProblem(error: unknown): FeedError {
   if ((error as Error).name === 'TimeoutError') {
-    return new Error(`no answer within ${TIMEOUT_MS / 1000} seconds`);
+    return new FeedError('no answer', `no answer within ${TIMEOUT_MS / 1000} seconds`);
   }
   const code = ((error as Error).cause as { code?: unknown } | undefined)?.code;
-  return new Error(`the request failed${typeof code === 'string' ? ` (${code})` : ''}`);
+  const reason = typeof code === 'string' ? ` (${code})` : '';
+  return new FeedError('no answer', `the request failed${reason}`);
 }
 
 export async function fetchOccurrences(
@@ -313,13 +351,13 @@ export async function fetchOccurrences(
   }
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`the address answered ${response.status}`);
+    throw new FeedError('refused', `the address answered ${response.status}`);
   }
   let body: string;
   try {
     body = await readBody(response);
   } catch (error) {
-    throw (error as Error).message.startsWith('the calendar is') ? error : requestProblem(error);
+    throw error instanceof FeedError ? error : requestProblem(error);
   }
   return readFeed(body.replace(/\r\n?/g, '\n'), timeZone, Date.now());
 }

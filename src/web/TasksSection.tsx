@@ -83,7 +83,7 @@ function Group({ legend, problem, hint, className, children }: GroupProps) {
       <legend>{legend}</legend>
       <div className={`${className} ${problem ? styles.wrong : ''}`}>{children}</div>
       {problem ? (
-        <ProblemText problem={{ text: problem.text, inName: false }} />
+        <ProblemText problem={{ text: problem.text }} />
       ) : (
         hint && <p className={styles.explanation}>{hint}</p>
       )}
@@ -212,7 +212,7 @@ function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps)
       <div className={styles.edit} role="group" aria-label={`Remove ${task!.name}`}>
         <p ref={question} tabIndex={-1}>{`Remove ${task!.name}?`}</p>
         <p className={styles.explanation}>It leaves the wall display too.</p>
-        {problem && <ProblemText problem={{ text: problem.text, inName: false }} />}
+        {problem && <ProblemText problem={{ text: problem.text }} />}
         <div className={styles.controls}>
           <button type="button" className={styles.remove} onClick={remove}>
             Remove
@@ -224,7 +224,7 @@ function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps)
       </div>
     );
   }
-  const nameProblem = inField('name') && { text: inField('name')!.text, inName: true };
+  const nameProblem = inField('name') && { text: inField('name')!.text, field: 'name' as const };
   const dateProblem = inField('date');
   const dateField = (label: string, value: string, set: (value: string) => void) => (
     <div className={styles.field}>
@@ -239,7 +239,7 @@ function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps)
         aria-describedby={dateProblem ? 'task-date-problem' : undefined}
       />
       {dateProblem && (
-        <ProblemText problem={{ text: dateProblem.text, inName: false }} id="task-date-problem" />
+        <ProblemText problem={{ text: dateProblem.text }} id="task-date-problem" />
       )}
     </div>
   );
@@ -384,7 +384,7 @@ function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps)
         </>
       )}
       {!inTurns && inField('person') && (
-        <ProblemText problem={{ text: problem!.text, inName: false }} />
+        <ProblemText problem={{ text: problem!.text }} />
       )}
       {every !== 'undated' && (
         <Group legend="If it isn’t done that day" className={styles.radios}>
@@ -419,7 +419,7 @@ function TaskForm({ task, people, today, reload, onSaved, onCancel }: FormProps)
         </button>
       </div>
       {problem && !OWN_MESSAGE.includes(problem.field) && (
-        <ProblemText problem={{ text: problem.text, inName: false }} />
+        <ProblemText problem={{ text: problem.text }} />
       )}
       {task && (
         <button

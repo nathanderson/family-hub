@@ -67,6 +67,21 @@ test('stops, even while a retrieval is under way', async () => {
   expect(retrieve).toHaveBeenCalledTimes(1);
 });
 
+test('waits before the first request when it starts with a value', async () => {
+  const retrieve = vi.fn(async () => weather(60));
+  const cache = new RefreshingCache(retrieve, vi.fn(), { first: weather(50) });
+  await cache.start();
+  expect(cache.latest?.current.temperature).toBe(50);
+  expect(cache.lastSuccess).toEqual(new Date());
+  await vi.advanceTimersByTimeAsync(REFRESH_MS - 1);
+  expect(retrieve).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(cache.latest?.current.temperature).toBe(60);
+  await vi.advanceTimersByTimeAsync(REFRESH_MS);
+  expect(retrieve).toHaveBeenCalledTimes(2);
+  cache.stop();
+});
+
 test('keeps sources apart, whether one fails or never answers', async () => {
   const stuck = new RefreshingCache(() => new Promise<string>(() => {}), vi.fn());
   const failing = new RefreshingCache<string>(() => Promise.reject(new Error('offline')), vi.fn());

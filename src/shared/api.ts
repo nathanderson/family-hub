@@ -80,6 +80,21 @@ export interface Calendar {
   lastUpdated: string | null;
 }
 
+/** What an address leads to. The address itself is never sent. */
+export interface CalendarCheck {
+  /** Such as "calendar.google.com". */
+  site: string;
+  /** What the calendar calls itself, if it does and the hub has retrieved it. */
+  feedName: string | null;
+}
+
+export interface ManagedCalendar extends CalendarCheck {
+  id: number;
+  name: string;
+  /** Whose all of its events are, or null for nobody's in particular. */
+  personId: number | null;
+}
+
 /** The days, starting with the day of the last update, that a calendar's events cover. */
 export const CALENDAR_DAYS = 8;
 
@@ -193,8 +208,8 @@ export interface ManageState {
   meals: Meal[];
   /** In the order they were added. */
   people: Person[];
-  /** Those in the configuration, each with the person it is linked to. */
-  calendars: { name: string; personId: number | null }[];
+  /** In the order they were added. */
+  calendars: ManagedCalendar[];
   /** In alphabetical order, without one-time tasks that are over. People who take turns start with whoever is next. */
   tasks: Task[];
   /** The date in the household's time zone. */
@@ -205,7 +220,7 @@ export interface ManageState {
 export interface Refusal {
   message: string;
   /** The entry to correct, if that is the reason. */
-  field?: 'name' | 'color' | 'person' | 'turns' | 'schedule' | 'days' | 'date' | 'partOfDay' | 'carryOver';
+  field?: 'name' | 'address' | 'color' | 'person' | 'turns' | 'schedule' | 'days' | 'date' | 'partOfDay' | 'carryOver';
 }
 
 export interface Health {

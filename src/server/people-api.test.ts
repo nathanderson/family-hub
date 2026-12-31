@@ -2,26 +2,21 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { ManageState, Refusal } from '../shared/api.ts';
 import { sampleState } from '../web/test-data.ts';
 import { buildApp } from './app.ts';
+import { stillFeeds } from './still-feeds.ts';
 import { openStore, type Store } from './store.ts';
 
-const LONG = `Équipe ${'é'.repeat(150)}`;
 let store: Store;
 let app: ReturnType<typeof buildApp>;
 
-const build = (names: string[]) =>
-  buildApp({
+beforeEach(() => {
+  store = openStore(':memory:');
+  app = buildApp({
     settings: sampleState().settings,
     weather: { latest: null },
-    calendars: names.map((name) => ({
-      name,
-      feed: { latest: null, lastSuccess: null },
-    })),
+    feeds: stillFeeds(),
     store,
     manageUrl: '',
   });
-beforeEach(() => {
-  store = openStore(':memory:');
-  app = build(['Family', 'Work / travel', LONG]);
 });
 afterEach(() => store.close());
 
@@ -41,7 +36,6 @@ async function ask<T = ManageState>(
   return { status: response.statusCode, body: response.json() as T };
 }
 const manage = async () => (await app.inject('/api/manage')).json() as ManageState;
-const link = (calendar: string) => `/api/calendar-links/${encodeURIComponent(calendar)}`;
 
 test('adds, changes and removes people', async () => {
   await ask('POST', '/api/people', { name: ' Reese ', color: 'lime' });
@@ -96,48 +90,8 @@ test('has no room for a seventh person, but can still change the six', async () 
   expect((await ask('PUT', '/api/people/6', { name: 'Noa', color: 'pink' })).status).toBe(200);
 });
 
-test('links calendars by name, whatever their order or characters', async () => {
-  store.addPerson({ name: 'Reese', color: 'lime' });
-  for (const name of ['Work / travel', LONG]) {
-    for (let i = 0; i < 2; i++) {
-      expect((await ask('PUT', link(name), { personId: 1 })).status).toBe(200);
-    }
-  }
-  const linked = [
-    { name: 'Family', personId: null },
-    { name: 'Work / travel', personId: 1 },
-    { name: LONG, personId: 1 },
-  ];
-  expect((await manage()).calendars).toEqual(linked);
-
-  app = build([LONG, 'Family']);
-  expect((await manage()).calendars).toEqual([linked[2], linked[0]]);
-  // Its link comes back with it.
-  app = build(['Family', 'Work / travel', LONG]);
-  expect((await manage()).calendars).toEqual(linked);
-
-  for (let i = 0; i < 2; i++) {
-    const { status, body } = await ask('DELETE', link(LONG));
-    expect([status, body.calendars[2]!.personId]).toEqual([200, null]);
-  }
-  expect((await ask('DELETE', '/api/people/1')).body.calendars[1]!.personId).toBeNull();
-});
-
-test('refuses to link a calendar or a person that is not there', async () => {
-  store.addPerson({ name: 'Reese', color: 'lime' });
-  expect(await ask('PUT', link('Soccer'), { personId: 1 })).toEqual({
-    status: 404,
-    body: { message: 'That calendar is no longer set up.' },
-  });
-  for (const payload of [{ personId: 2 }, { personId: '1' }, { personId: null }, undefined]) {
-    expect((await ask('PUT', link('Family'), payload)).status).toBe(409);
-  }
-  expect((await manage()).calendars[0]!.personId).toBeNull();
-});
-
 test('refuses every change that another website asks for', async () => {
   store.addPerson({ name: 'Reese', color: 'lime' });
-  store.linkCalendar('Family', 1);
   const before = await manage();
   const elsewhere = { origin: 'https://example.com' };
   const person = { name: 'Spam', color: 'teal' };
@@ -145,8 +99,6 @@ test('refuses every change that another website asks for', async () => {
     ['POST', '/api/people', person],
     ['PUT', '/api/people/1', person],
     ['DELETE', '/api/people/1', undefined],
-    ['PUT', link('Work / travel'), { personId: 1 }],
-    ['DELETE', link('Family'), undefined],
   ] as const) {
     expect((await ask(method, url, payload, elsewhere)).status).toBe(403);
   }

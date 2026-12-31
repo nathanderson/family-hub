@@ -1,6 +1,6 @@
 /** What the sections of the phone page share. */
-import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
-import type { ManageState } from '../shared/api.ts';
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import type { ManageState, Refusal } from '../shared/api.ts';
 import { Refused } from './ask.ts';
 import styles from './ManagePage.module.css';
 
@@ -30,14 +30,14 @@ export const CHECK_WIFI = 'Check that this phone is on the home Wi-Fi, then try 
 
 export interface Problem {
   text: string;
-  /** Whether the name is what has to change. */
-  inName: boolean;
+  /** The entry that has to change, if that is the reason. */
+  field?: Refusal['field'];
 }
 
 export function problemOf(error: unknown): Problem {
   return error instanceof Refused
-    ? { text: error.message, inName: error.field === 'name' }
-    : { text: `Not saved, because the hub can’t be reached. ${CHECK_WIFI}`, inName: false };
+    ? { text: error.message, field: error.field }
+    : { text: `Not saved, because the hub can’t be reached. ${CHECK_WIFI}` };
 }
 
 export function ProblemText({ problem, id }: { problem: Problem; id?: string }) {
@@ -70,16 +70,31 @@ interface NameFieldProps {
   onChange: (value: string) => void;
   problem: Problem | null;
   field: Ref<HTMLInputElement>;
+  /** What a problem calls this entry. */
+  of?: Refusal['field'];
+  /** Such as the keyboard to show. */
+  input?: InputHTMLAttributes<HTMLInputElement>;
   children?: ReactNode;
 }
 
 /** The problem is shown wherever the form puts it, with the id `${id}-problem`. */
-export function NameField({ id, label, value, onChange, problem, field, children }: NameFieldProps) {
+export function NameField({
+  id,
+  label,
+  value,
+  onChange,
+  problem,
+  field,
+  of = 'name',
+  input,
+  children,
+}: NameFieldProps) {
   return (
     <>
       <label htmlFor={id}>{label}</label>
       <div className={styles.controls}>
         <input
+          {...input}
           ref={field}
           id={id}
           type="text"
@@ -87,7 +102,7 @@ export function NameField({ id, label, value, onChange, problem, field, children
           enterKeyHint="done"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          aria-invalid={problem?.inName || undefined}
+          aria-invalid={problem?.field === of || undefined}
           aria-describedby={problem ? `${id}-problem` : undefined}
         />
         {children}
@@ -131,7 +146,8 @@ export function useEditing(list: readonly { id: number }[]) {
     edit: setEditing,
     close: (id: number) => {
       returnTo.current = id;
-      setEditing(null);
+      // Saving can take a while, and another row may have been opened by then.
+      setEditing((now) => (now === id ? null : now));
     },
     rowRef: (id: number) => (button: HTMLButtonElement | null) => {
       if (button) rows.current.set(id, button);

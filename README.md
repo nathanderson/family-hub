@@ -2,7 +2,7 @@
 
 A wall display for the family, showing the time, the weather, the family's calendars, what's for dinner and today's tasks.
 
-One Node.js process runs on a computer at home. It retrieves the weather and the calendars, and serves a web page to a touchscreen picture frame, which shows it through a kiosk app. A second page, `/manage`, is for phones at home. There the family lists its meals, its tasks and its people, and says whose each calendar is.
+One Node.js process runs on a computer at home. It retrieves the weather and the calendars, and serves a web page to a touchscreen picture frame, which shows it through a kiosk app. A second page, `/manage`, is for phones at home. There the family lists its meals, its tasks, its people and its calendars.
 
 To put it on a Mac and a frame, follow [docs/setup.md](docs/setup.md).
 
@@ -55,7 +55,7 @@ The browser tests need a browser once: `npx playwright install chromium`.
 
 The code is in `src/server` (the hub), `src/web` (the display and the phone page) and `src/shared` (what they have in common). Two addresses help when something is wrong: `/api/state` is what displays receive, and `/api/health` shows the version, what was deployed and when the weather was last retrieved.
 
-The hub keeps meals, dinners, tasks, people and links to calendars in `data/hub.db`, with SQLite. Git ignores that folder, and development uses `data/dev.db` instead. To change what is stored, add an upgrade at the end of the list in `src/server/store.ts`.
+The hub keeps meals, dinners, tasks, people and calendars in `data/hub.db`, with SQLite. The addresses of calendars are often secret, so the hub closes the folder to other accounts on the computer. Never log an address or send it to a page. Git ignores the folder, and development uses `data/dev.db` instead. To change what is stored, add an upgrade at the end of the list in `src/server/store.ts`.
 
 Colors, text sizes and spacing in `src/web/tokens.css` come from the Family Hub design system. A test compares them with a copy in `tests/fixtures/design-tokens.json`.
 

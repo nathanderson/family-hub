@@ -1,12 +1,13 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { Weather } from '../shared/api.ts';
 import { buildApp, type AppOptions } from './app.ts';
-import { fetchOccurrences } from './calendar-feed.ts';
+import { CalendarFeeds } from './calendar-feeds.ts';
 import type { Config } from './config.ts';
-import { RefreshingCache } from './refreshing-cache.ts';
+import { REFRESH_MS } from './refreshing-cache.ts';
+import { feedOf, stillFeeds } from './still-feeds.ts';
 import { openStore } from './store.ts';
 import { readWebBuild } from './web-build.ts';
 
@@ -39,7 +40,7 @@ const build = (options: Partial<AppOptions>) =>
   buildApp({
     settings: config,
     weather: { latest: null },
-    calendars: [],
+    feeds: stillFeeds(),
     store: openStore(':memory:'),
     manageUrl,
     ...options,
@@ -161,24 +162,23 @@ test('sends working, failing and never-retrieved calendars, and never their addr
     work: async () => new Response('secret-work', { status: 404 }),
     school: async () => new Response('<html>Sign in to secret-school</html>'),
   };
-  const calendars = Object.keys(answers).map((name) => ({
-    name,
-    feed: new RefreshingCache(
-      async () => {
-        const url = `https://feeds.example/secret-${name}`;
-        return (await fetchOccurrences(url, 'America/New_York', answers[name] as typeof fetch))
-          .occurrences;
-      },
-      (error) => log.push(`${name}: ${(error as Error).message}`),
-    ),
-  }));
-  const start = () => Promise.all(calendars.map(({ feed }) => feed.start()));
-  await start();
+  const store = openStore(':memory:');
+  const feeds = new CalendarFeeds({
+    timeZone: 'America/New_York',
+    nameOf: (id) => store.calendars().find((calendar) => calendar.id === id)?.name,
+    warn: (message) => log.push(message),
+    fetcher: ((url: string) => answers[url.split('secret-')[1]!]!()) as typeof fetch,
+  });
+  const app = build({ store, feeds });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  for (const name of Object.keys(answers)) {
+    const url = `https://feeds.example/secret-${name}`;
+    feeds.start(store.addCalendar({ name, url, personId: null }), url);
+  }
+  await vi.advanceTimersByTimeAsync(REFRESH_MS - 1);
   online = false;
-  await start();
-  for (const { feed } of calendars) feed.stop();
-
-  const app = build({ calendars });
+  await vi.advanceTimersByTimeAsync(1);
+  vi.useRealTimers();
   const response = await app.inject('/api/state');
   const state = response.json();
   expect(state.calendars).toEqual([
@@ -195,12 +195,10 @@ test('sends working, failing and never-retrieved calendars, and never their addr
       ['allDay', 'calendar', 'end', 'id', 'people', 'place', 'start', 'title'],
     );
   }
-  expect(log).toEqual([
-    'work: the address answered 404',
-    'school: the address did not return a calendar',
-    'sports: the request failed (ENOTFOUND)',
-    'work: the address answered 404',
-    'school: the address did not return a calendar',
+  expect([...new Set(log)]).toEqual([
+    'Calendar "work" could not be retrieved: the address answered 404',
+    'Calendar "school" could not be retrieved: the address did not return a calendar',
+    'Calendar "sports" could not be retrieved: the request failed (ENOTFOUND)',
   ]);
   const health = (await app.inject('/api/health')).body;
   expect(response.body + health + log.join()).not.toMatch(/secret|feeds\.example|4321|@example/);
@@ -215,22 +213,18 @@ test('says whose events are, with people and links added after the calendars wer
     start: '2026-12-25',
     end: '2026-12-26',
   });
-  const feed = (...latest: ReturnType<typeof event>[]) => ({
-    latest,
-    lastSuccess: new Date(),
-  });
   const store = openStore(':memory:');
-  const app = build({
-    store,
-    calendars: [
-      {
-        name: 'Family',
-        feed: feed(event('Reese & Colby dentist'), event('Movie night')),
-      },
-      { name: 'Work', feed: feed(event('Reese dentist')) },
-      { name: 'Travel', feed: feed(event('Reese dentist'), event('Flight')) },
-    ],
-  });
+  const feeds = stillFeeds();
+  const add = (name: string, ...occurrences: ReturnType<typeof event>[]) => {
+    const url = `https://${name}.example/`;
+    const id = store.addCalendar({ name, url, personId: null });
+    feeds.start(id, url, feedOf({ occurrences }));
+    return id;
+  };
+  add('Family', event('Reese & Colby dentist'), event('Movie night'));
+  add('Work', event('Reese dentist'));
+  const travel = add('Travel', event('Reese dentist'), event('Flight'));
+  const app = build({ store, feeds });
   const state = async () => (await app.inject('/api/state')).json();
   const whose = async () =>
     Object.fromEntries((await state()).events.map((e: { title: string; people: number[] }) => [e.title, e.people]));
@@ -247,7 +241,7 @@ test('says whose events are, with people and links added after the calendars wer
     Flight: [],
   });
   // On two calendars, and only the second is linked.
-  store.linkCalendar('Travel', 3);
+  store.changeCalendar(travel, { name: 'Travel', personId: 3 });
   expect(await whose()).toMatchObject({ 'Reese dentist': [3], Flight: [3] });
   store.removePerson(3, '2026-12-28');
   expect(await whose()).toMatchObject({ 'Reese dentist': [2], Flight: [] });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { HubState, ManageState, Meal, Refusal } from '../shared/api.ts';
 import { sampleState } from '../web/test-data.ts';
 import { buildApp } from './app.ts';
+import { stillFeeds } from './still-feeds.ts';
 import { openStore, type Store } from './store.ts';
 
 let store: Store;
@@ -17,7 +18,7 @@ beforeEach(() => {
   app = buildApp({
     settings: sampleState().settings,
     weather: { latest: null },
-    calendars: [],
+    feeds: stillFeeds(),
     store,
     manageUrl: '',
   });

@@ -139,7 +139,7 @@ export function WeekScreen({ state, lastUpdate, now, onOpen, person, onPerson }:
     >
       <div className={styles.screen}>
         {old.length > 0 && <Problems old={old} today={today} settings={settings} />}
-        {calendars.length === 0 && <NoCalendars />}
+        {calendars.length === 0 && <NoCalendars manageUrl={state.manageUrl} />}
         <div ref={week} className={styles.week}>
           {days.map(({ date, events: all, dinner, quiet }, i) => {
             const forecast = view?.days.find((day) => day.date === date);

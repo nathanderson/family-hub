@@ -26,7 +26,7 @@ function AddMeal({ meals, done, onAdded, onProblem }: AddProps) {
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   // Once the list is different, a name may no longer be wrong.
-  useEffect(() => setProblem((last) => (last?.inName ? null : last)), [meals]);
+  useEffect(() => setProblem((last) => (last?.field === 'name' ? null : last)), [meals]);
   const fail = (problem: Problem) => {
     setProblem(problem);
     onProblem();
@@ -38,7 +38,7 @@ function AddMeal({ meals, done, onAdded, onProblem }: AddProps) {
     // Ready for the next one, and the phone's keyboard stays open.
     field.current?.focus();
     const checked = checkMealName(value, meals);
-    if ('problem' in checked) return fail({ text: checked.problem, inName: true });
+    if ('problem' in checked) return fail({ text: checked.problem, field: 'name' });
     void once(async () => {
       try {
         onAdded(await ask<ManageState>('POST', '/api/meals', checked), checked.name);
@@ -93,7 +93,7 @@ function EditMeal({ meal, others, onSaved, onCancel }: EditProps) {
   const save = (event: FormEvent) => {
     event.preventDefault();
     const checked = checkMealName(value, others);
-    if ('problem' in checked) return setProblem({ text: checked.problem, inName: true });
+    if ('problem' in checked) return setProblem({ text: checked.problem, field: 'name' });
     if (checked.name === meal.name) return onCancel();
     void once(() =>
       ask<ManageState>('PUT', path, checked).then(

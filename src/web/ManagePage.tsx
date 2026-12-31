@@ -67,7 +67,7 @@ export function ManagePage() {
       {!state && unreachable && (
         <div className={styles.empty}>
           <ProblemText
-            problem={{ text: `The hub can’t be reached. ${CHECK_WIFI}`, inName: false }}
+            problem={{ text: `The hub can’t be reached. ${CHECK_WIFI}` }}
           />
           <button type="button" onClick={() => void load()}>
             Try again

@@ -157,7 +157,7 @@ function Today({ state, now, onOpen, onToggle }: TodayProps) {
               settings={settings}
             />
           ) : calendars.length === 0 ? (
-            <NoCalendars />
+            <NoCalendars manageUrl={state.manageUrl} />
           ) : (
             <Quiet title={covered ? 'Nothing else today' : 'No events to show'} />
           )}

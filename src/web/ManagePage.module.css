@@ -299,17 +299,19 @@
   stroke-width: 5;
 }
 
-.calendar {
-  padding: 14px 0;
+.source {
   overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
 }
 
-.page .calendar label {
-  font: var(--text-phone-body);
-  color: var(--ink);
+.page button[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
+.explanation + a.button {
+  width: fit-content;
+  margin-top: var(--space-2);
 }
 
 .choice {

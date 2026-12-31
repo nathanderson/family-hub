@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Task } from '../shared/api.ts';
 import { buildApp } from '../server/app.ts';
+import { stillFeeds } from '../server/still-feeds.ts';
 import { openStore, type Store } from '../server/store.ts';
 import { ManagePage } from './ManagePage.tsx';
 import { samplePeople, sampleState } from './test-data.ts';
@@ -59,7 +60,7 @@ beforeEach(() => {
   const app = buildApp({
     settings: sampleState().settings,
     weather: { latest: null },
-    calendars: [{ name: 'Soccer', feed: { latest: null, lastSuccess: null } }],
+    feeds: stillFeeds(),
     store,
     manageUrl: '',
   });
@@ -325,7 +326,7 @@ test('says when a person has been removed by someone else', async () => {
 });
 
 test('says what happens to the tasks of a person who is removed', async () => {
-  store.linkCalendar('Soccer', 3);
+  store.addCalendar({ name: 'Soccer', url: 'https://a.example/', personId: 3 });
   await show('people');
   const question = async (name: string) => {
     await press(`Edit ${name}`);
